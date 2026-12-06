@@ -14,8 +14,8 @@ void main() {
       expect(Uri.parse(ApiConfig.baseUrl).hasPort, isFalse);
     });
 
-    test('the production default keeps the tailnet-IP fallback', () {
-      expect(ApiConfig.fallbackBaseUrl, 'http://100.121.165.7:8000/api');
+    test('the production default is the VPS backend, with no tailnet fallback', () {
+      expect(ApiConfig.baseUrl, 'https://piggybank.fynboscreative.co.za/api');
     });
   });
 }
