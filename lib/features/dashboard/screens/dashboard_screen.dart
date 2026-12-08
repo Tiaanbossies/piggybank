@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
@@ -8,10 +10,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/container_transform.dart';
 import '../../../shared/motion/count_up_text.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/motion/stagger_in.dart';
 import '../../../shared/widgets/app_banner.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -467,14 +471,17 @@ class _OpensPlan extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
-      key: const Key('needs-attention'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        ref.read(planSegmentProvider.notifier).state = segment;
-        context.go('/plan');
-      },
-      child: child,
+    return PressScale(
+      child: GestureDetector(
+        key: const Key('needs-attention'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          unawaited(AppHaptics.selection());
+          ref.read(planSegmentProvider.notifier).state = segment;
+          context.go('/plan');
+        },
+        child: child,
+      ),
     );
   }
 }

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/spring_swipe.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -208,7 +211,10 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                         key: const Key('review-confirm-all'),
                         icon: const Icon(Icons.done_all),
                         label: Text('Confirm all ${ready.length}'),
-                        onPressed: () => _confirmAll(ready),
+                        onPressed: () {
+                          unawaited(AppHaptics.light());
+                          _confirmAll(ready);
+                        },
                       ),
                     );
                   }
@@ -369,7 +375,12 @@ class _EventCard extends ConsumerWidget {
                   const SizedBox(width: AppSpace.s8),
                   if (!isSkippedInvalid)
                     ElevatedButton(
-                      onPressed: oneTap != null ? () => onConfirm(oneTap) : () => _openSheet(context),
+                      onPressed: oneTap != null
+                          ? () {
+                              unawaited(AppHaptics.light());
+                              onConfirm(oneTap);
+                            }
+                          : () => _openSheet(context),
                       child: const Text('Confirm'),
                     ),
                 ],
