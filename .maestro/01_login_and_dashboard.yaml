@@ -1,0 +1,27 @@
+# Smoke: log in with a dummy local account and reach the dashboard.
+#
+# Run against the local backend (see docs/testing/emulator-pentest.md):
+#   maestro test -e TEST_EMAIL=<dummy> -e TEST_PASSWORD=<dummy> .maestro/01_login_and_dashboard.yaml
+#
+# Credentials come from env vars only. Never put a real account or a password in this file.
+# The backend URL is baked into the debug build (--dart-define=API_BASE_URL), not set here.
+
+appId: za.co.fynboscreative.piggybank
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Email address"
+    timeout: 30000
+- tapOn: "Email address"
+- inputText: ${TEST_EMAIL}
+- tapOn: "Password"
+- inputText: ${TEST_PASSWORD}
+- hideKeyboard
+- tapOn: "Log in"
+- extendedWaitUntil:
+    visible:
+      id: "home-.*"
+    timeout: 30000
+- assertVisible:
+    id: "home-.*"

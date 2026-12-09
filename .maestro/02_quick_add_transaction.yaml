@@ -1,0 +1,27 @@
+# Smoke: from the dashboard, add one transaction through the sheet and see it close.
+#
+# Depends on 01_login_and_dashboard.yaml (same env vars, same appId).
+#   maestro test -e TEST_EMAIL=<dummy> -e TEST_PASSWORD=<dummy> .maestro/02_quick_add_transaction.yaml
+#
+# Keys used: transaction-amount, transaction-save (transaction_sheet.dart).
+# Adds a test row to the local dummy account only.
+
+appId: za.co.fynboscreative.piggybank
+---
+- runFlow: 01_login_and_dashboard.yaml
+- tapOn: "Transactions"
+- tapOn: "Add transaction"
+- extendedWaitUntil:
+    visible:
+      id: "transaction-amount"
+    timeout: 10000
+- tapOn:
+    id: "transaction-amount"
+- inputText: "123.45"
+- hideKeyboard
+- tapOn:
+    id: "transaction-save"
+- extendedWaitUntil:
+    notVisible:
+      id: "transaction-amount"
+    timeout: 15000

@@ -1,0 +1,193 @@
+# Release Android APK.
+#
+# Every v* tag runs `build`: analyze, test, obfuscated signed APK, signing check, staged files.
+# Nothing is published from a tag push. Publishing is `publish`: a manual workflow_dispatch
+# with deploy=true, run on a v* tag, which uploads to the Absolute VPS.
+
+name: Release Android
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publish the built APK to the VPS (only runs on a v* tag)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.0" # same pin as ci.yml
+          cache: true
+
+      - name: Read version from pubspec.yaml
+        id: ver
+        run: |
+          LINE=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          echo "version=${LINE%%+*}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${LINE##*+}" >> "$GITHUB_OUTPUT"
+
+      - name: Tag must match pubspec version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          if [ "${TAG#v}" != "$VERSION" ]; then
+            echo "Tag $TAG does not match pubspec version $VERSION" >&2
+            exit 1
+          fi
+
+      - run: flutter pub get
+
+      - run: flutter analyze
+
+      # Goldens are excluded: they were rendered on Windows and fonts differ on Linux (see ci.yml).
+      - name: Unit and widget tests (goldens excluded)
+        run: flutter test $(find test -name '*_test.dart' -not -path 'test/goldens/*' | sort)
+
+      - name: Restore signing config (secret values are never echoed)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEYSTORE_B64" ] || { echo "ANDROID_KEYSTORE_BASE64 is not set" >&2; exit 1; }
+          [ -n "$KEY_PROPERTIES" ] || { echo "ANDROID_KEY_PROPERTIES is not set" >&2; exit 1; }
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
+          # Gradle's file() resolves storeFile relative to android/app
+          STORE_FILE=$(tr -d '\r' < android/key.properties | sed -n 's/^storeFile=//p')
+          [ -n "$STORE_FILE" ] || { echo "storeFile missing from key.properties" >&2; exit 1; }
+          mkdir -p "android/app/$(dirname "$STORE_FILE")"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "android/app/$STORE_FILE"
+          test -s "android/app/$STORE_FILE"
+
+      - name: Build obfuscated release APK
+        run: |
+          set -euo pipefail
+          SYMBOLS="build/symbols/${{ steps.ver.outputs.version }}"
+          mkdir -p "$SYMBOLS"
+          flutter build apk --release --obfuscate --split-debug-info="$SYMBOLS" \
+            --dart-define=BUILD_DATE="$(date -u +%F)"
+
+      - name: Refuse a debug-signed APK
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"
+          if grep -q 'Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "APK is debug-signed; refusing to continue" >&2
+            exit 1
+          fi
+          grep -q 'Signer #1 certificate' "$RUNNER_TEMP/certs.txt"
+
+      # Symbols are not uploaded: the repo is public, and symbol maps should stay private.
+      - name: Stage APKs and latest.json
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          BUILD="${{ steps.ver.outputs.build_number }}"
+          VERSIONED="piggybank-v${VERSION}+${BUILD}.apk"
+          mkdir -p release-out
+          cp build/app/outputs/flutter-apk/app-release.apk "release-out/$VERSIONED"
+          cp "release-out/$VERSIONED" release-out/piggybank-latest.apk
+          SHA=$(sha256sum "release-out/$VERSIONED" | cut -d' ' -f1)
+          cat > release-out/latest.json <<EOF
+          {
+            "version": "${VERSION}",
+            "buildNumber": "${BUILD}",
+            "filename": "${VERSIONED}",
+            "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "sha256": "${SHA}"
+          }
+          EOF
+          python3 -m json.tool release-out/latest.json > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piggybank-android-release
+          path: release-out/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: piggybank-android-release
+          path: release-out
+
+      - name: Install deploy key and pinned host key
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$SSH_KEY" ] || { echo "VPS_SSH_KEY is not set" >&2; exit 1; }
+          [ -n "$KNOWN_HOSTS" ] || { echo "VPS_KNOWN_HOSTS is not set; refusing to connect unpinned" >&2; exit 1; }
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Upload to VPS (APKs first, latest.json last)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          DEST="/srv/piggybank-downloads"
+          REMOTE="$VPS_USER@$VPS_HOST"
+          cd release-out
+          VERSIONED=$(python3 -c 'import json; print(json.load(open("latest.json"))["filename"])')
+          for f in "$VERSIONED" piggybank-latest.apk; do
+            scp "${SSH_OPTS[@]}" "$f" "$REMOTE:$DEST/$f.partial"
+          done
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "set -e; cd '$DEST'; mv -f '$VERSIONED.partial' '$VERSIONED'; mv -f 'piggybank-latest.apk.partial' 'piggybank-latest.apk'"
+          scp "${SSH_OPTS[@]}" latest.json "$REMOTE:$DEST/latest.json.partial"
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "set -e; cd '$DEST'; mv -f latest.json.partial latest.json"
+
+      - name: Verify the public endpoint and APK checksum
+        run: |
+          set -euo pipefail
+          cd release-out
+          BODY=$(curl -fsS --retry 3 --retry-delay 10 https://piggybank.fynboscreative.co.za/api/updates/latest)
+          echo "$BODY" | python3 -c '
+          import json, sys
+          got = json.load(sys.stdin)
+          exp = json.load(open("latest.json"))
+          for k in ("version", "buildNumber", "filename"):
+              assert got[k] == exp[k], (k, got[k], exp[k])
+          print("endpoint ok:", got["version"], got["buildNumber"])
+          '
+          FILE=$(python3 -c 'import json; print(json.load(open("latest.json"))["filename"])')
+          SHA=$(python3 -c 'import json; print(json.load(open("latest.json"))["sha256"])')
+          curl -fsSL --retry 3 --retry-delay 10 "https://piggybank.fynboscreative.co.za/downloads/$FILE" | sha256sum | grep -q "^$SHA "
+          echo "published APK sha256 matches latest.json"
