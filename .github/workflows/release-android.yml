@@ -96,12 +96,21 @@ jobs:
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"
+          # Print apksigner's output on failure; the file would otherwise hide why a check failed.
+          if ! "$APKSIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"; then
+            cat "$RUNNER_TEMP/certs.txt" >&2
+            echo "apksigner verify failed for $APK" >&2
+            exit 1
+          fi
           if grep -q 'Android Debug' "$RUNNER_TEMP/certs.txt"; then
             echo "APK is debug-signed; refusing to continue" >&2
             exit 1
           fi
-          grep -q 'Signer #1 certificate' "$RUNNER_TEMP/certs.txt"
+          if ! grep -q 'Signer #1 certificate' "$RUNNER_TEMP/certs.txt"; then
+            cat "$RUNNER_TEMP/certs.txt" >&2
+            echo "No 'Signer #1 certificate' line in apksigner output" >&2
+            exit 1
+          fi
 
       # Symbols are not uploaded: the repo is public, and symbol maps should stay private.
       - name: Stage APKs and latest.json
