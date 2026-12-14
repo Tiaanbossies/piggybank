@@ -102,13 +102,15 @@ jobs:
             echo "apksigner verify failed for $APK" >&2
             exit 1
           fi
-          if grep -q 'Android Debug' "$RUNNER_TEMP/certs.txt"; then
-            echo "APK is debug-signed; refusing to continue" >&2
+          # Any signer line (v1, v2, v3, ...) is a "certificate DN:" line; the DN names the key.
+          if ! grep -q 'certificate DN:' "$RUNNER_TEMP/certs.txt"; then
+            cat "$RUNNER_TEMP/certs.txt" >&2
+            echo "No 'certificate DN:' line in apksigner output" >&2
             exit 1
           fi
-          if ! grep -q 'Signer #1 certificate' "$RUNNER_TEMP/certs.txt"; then
-            cat "$RUNNER_TEMP/certs.txt" >&2
-            echo "No 'Signer #1 certificate' line in apksigner output" >&2
+          # One grep on the file, not a pipe: with pipefail, grep -q closing a pipe early would fail the check open.
+          if grep -q 'certificate DN:.*Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "APK is debug-signed; refusing to continue" >&2
             exit 1
           fi
 
