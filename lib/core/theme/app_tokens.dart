@@ -70,7 +70,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final List<Color> tiles;
   final List<Color> tileIcons;
 
-  /// Chart series in order: forest, ochre, clay, sage.
+  /// Chart series in order: forest, ochre, clay, sage, violet. The first four
+  /// are the category ramp; violet (index 4) is only for the comparison chart.
   final List<Color> chartSeries;
 
   Color categoryTile(CategoryFamily f) => tiles[f.index];
@@ -99,7 +100,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     heroTrack: Color(0xFFC4DCC8),
     tiles: [Color(0xFFDCEBDD), Color(0xFFF3E6CC), Color(0xFFF2DED3), Color(0xFFE2ECE5), Color(0xFFEFEADF)],
     tileIcons: [Color(0xFF1E5B3E), Color(0xFF8A5E14), Color(0xFF8A4A2E), Color(0xFF3F6B4E), Color(0xFF595E54)],
-    chartSeries: [Color(0xFF1E5B3E), Color(0xFFB9822E), Color(0xFF9A5B3F), Color(0xFF6E9579)],
+    chartSeries: [Color(0xFF1E5B3E), Color(0xFFB9822E), Color(0xFF9A5B3F), Color(0xFF6E9579), Color(0xFF7A5C99)],
   );
 
   static const dark = AppTokens(
@@ -125,7 +126,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     heroTrack: Color(0xFF2C4A38),
     tiles: [Color(0xFF24402F), Color(0xFF3D3220), Color(0xFF3E2A22), Color(0xFF26332B), Color(0xFF262A26)],
     tileIcons: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFFA9C9B4), Color(0xFFA7ACA2)],
-    chartSeries: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFFA9C9B4)],
+    chartSeries: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFFA9C9B4), Color(0xFFB7A3E8)],
   );
 
   @override

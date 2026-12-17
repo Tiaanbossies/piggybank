@@ -5,8 +5,9 @@ import '../../core/theme/app_tokens.dart';
 import '../motion/chart_reveal.dart';
 
 /// The chart ramp (visual spec §1.3): forest, ochre, clay and sage, then
-/// the neutral family's ink for a fifth series.
-List<Color> chartPalette(AppTokens t) => [...t.chartSeries, t.categoryIcon(CategoryFamily.neutral)];
+/// the neutral family's ink for a fifth series. The fifth `chartSeries` slot
+/// (violet, index 4) is left out so asset-class and category colours do not shift.
+List<Color> chartPalette(AppTokens t) => [...t.chartSeries.take(4), t.categoryIcon(CategoryFamily.neutral)];
 
 /// A lighter step of a ramp colour, for when a chart needs more series than
 /// the ramp has: the colour at half strength over the card.

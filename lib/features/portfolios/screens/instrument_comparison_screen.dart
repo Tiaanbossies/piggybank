@@ -240,14 +240,12 @@ class _EntryStats {
   late final List<double> dailyReturns;
 }
 
-/// A comparison line's colour: its place in the list on the chart ramp
-/// (visual spec §1.3), picked at render time. The colour the provider
-/// stores on the entry is ignored, so this stays presentation-only (Step 7
-/// mutation log).
+/// A comparison line's colour: its place in the list across the five
+/// `chartSeries` slots, picked at render time so it follows light and dark.
 Color _lineColor(BuildContext context, List<ComparisonEntry> all, ComparisonEntry entry) {
-  final ramp = chartPalette(context.tokens);
+  final series = context.tokens.chartSeries;
   final index = all.indexOf(entry);
-  return ramp[(index < 0 ? 0 : index) % ramp.length];
+  return series[(index < 0 ? 0 : index) % series.length];
 }
 
 String _pct(double v, {int decimals = 1}) => '${(v * 100).toStringAsFixed(decimals)}%';

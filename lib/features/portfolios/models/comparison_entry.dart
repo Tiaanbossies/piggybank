@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import 'ticker_history.dart';
 import 'ticker_lookup.dart';
 
@@ -33,7 +31,6 @@ class ComparisonEntry {
     required this.ticker,
     required this.name,
     required this.currency,
-    required this.color,
     this.data = const [],
     this.loading = false,
     this.error,
@@ -44,7 +41,6 @@ class ComparisonEntry {
   final String ticker;
   final String name;
   final String currency;
-  final Color color;
   final List<PricePoint> data;
   final bool loading;
   final String? error;
@@ -68,7 +64,6 @@ class ComparisonEntry {
         ticker: ticker ?? this.ticker,
         name: name ?? this.name,
         currency: currency ?? this.currency,
-        color: color,
         data: data ?? this.data,
         loading: loading ?? this.loading,
         error: error,
@@ -76,16 +71,7 @@ class ComparisonEntry {
       );
 }
 
-/// Provisional per-entry line colours, cycled by insertion order — mirrors
-/// the web app's `PALETTE`.
-const comparisonPalette = [
-  Color(0xFFF97316),
-  Color(0xFF4CAF82),
-  Color(0xFF4F8EF7),
-  Color(0xFFE05C5C),
-  Color(0xFFA78BFA),
-];
-
-/// A comparison holds at most this many instruments — matches the web app's
-/// UI constraint (5-colour palette, 5-column summary table).
+/// A comparison holds at most this many instruments: one per `chartSeries`
+/// slot (5), matching the web app's 5-column summary table. Line colours come
+/// from the theme at render time, not from the entry.
 const maxComparisonEntries = 5;

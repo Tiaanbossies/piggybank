@@ -135,7 +135,8 @@ class _ExpenseAllocationBar extends StatelessWidget {
 /// cycled, with each further lap lighter so neighbours still differ. Rows
 /// also carry their category name, so identity never rests on colour alone.
 List<Color> _chartColors(BuildContext context, int count) {
-  final series = context.tokens.chartSeries;
+  // Four slots only: violet (index 4) is reserved for the comparison chart.
+  final series = context.tokens.chartSeries.take(4).toList();
   final surface = context.tokens.surface;
   return List.generate(count, (i) {
     final lap = i ~/ series.length;
