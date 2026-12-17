@@ -17,11 +17,12 @@ void main() {
     expect(AppTokens.light.lerp(AppTokens.dark, 1).chartSeries, AppTokens.dark.chartSeries);
   });
 
-  test('every family has a tile and an icon colour; the chart ramp has 4', () {
+  test('every family has a tile and an icon colour; the chart has 5 distinct series', () {
     for (final t in [AppTokens.light, AppTokens.dark]) {
       expect(t.tiles, hasLength(CategoryFamily.values.length));
       expect(t.tileIcons, hasLength(CategoryFamily.values.length));
-      expect(t.chartSeries, hasLength(4));
+      expect(t.chartSeries, hasLength(5));
+      expect(t.chartSeries.toSet(), hasLength(5));
     }
   });
 

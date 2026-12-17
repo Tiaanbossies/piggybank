@@ -36,9 +36,7 @@ class ComparisonController extends StateNotifier<ComparisonState> {
     if (state.entries.any((e) => e.ticker == ticker)) return;
 
     final id = '$ticker-${DateTime.now().microsecondsSinceEpoch}';
-    final color = comparisonPalette[state.entries.length % comparisonPalette.length];
-    final provisional =
-        ComparisonEntry(id: id, ticker: ticker, name: ticker, currency: 'ZAR', color: color, loading: true);
+    final provisional = ComparisonEntry(id: id, ticker: ticker, name: ticker, currency: 'ZAR', loading: true);
     state = state.copyWith(entries: [...state.entries, provisional]);
 
     final api = _ref.read(portfoliosApiProvider);
