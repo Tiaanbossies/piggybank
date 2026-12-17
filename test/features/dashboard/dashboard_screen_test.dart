@@ -335,7 +335,7 @@ void main() {
 
       expect(find.byKey(const Key('hero-over-budget')), findsOneWidget);
       expect(
-        find.descendant(of: find.byKey(const Key('hero-over-budget')), matching: find.text('Over by R\u00A0640')),
+        find.descendant(of: find.byKey(const Key('hero-over-budget')), matching: find.text('Over by R\u00A0640,00')),
         findsOneWidget,
       );
       expect(find.byType(HeroMetricCard), findsNothing);

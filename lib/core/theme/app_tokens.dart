@@ -238,8 +238,10 @@ abstract final class AppSpace {
   /// Always larger than any gap inside a section (S5).
   static const double sectionGap = 24;
 
-  /// Bottom padding for every scrollable under a FAB (S11).
-  static const double fabInset = 88;
+  /// Bottom padding for every scrollable under a FAB (S11). 96 dp: the FAB
+  /// (56 dp, 16 dp off the bottom) plus a 24 dp margin, so the last row's
+  /// amount and a chip on it never sit under the button.
+  static const double fabInset = 96;
 }
 
 /// Corner radii (spec §1.6). Inputs, chips, buttons, the FAB and banners are

@@ -15,25 +15,6 @@ import '../auth/auth_controller.dart';
 import '../auth/biometric_preference.dart';
 import '../theme/app_tokens.dart';
 
-/// Stub tabs for domains not yet built at the time this was written
-/// (Invest/Budgets landed in later phases per the migration plan's parity
-/// matrix; an "Insights" Q&A-history tab was also built later but has since
-/// been deleted — see `chatbot_screen.dart`'s doc comment). Settings includes
-/// the working Logout action so Phase 1's auth loop is fully testable.
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({required this.title, super.key});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(child: Text('$title — coming soon', style: Theme.of(context).textTheme.titleMedium)),
-      ),
-    );
-  }
-}
-
 /// Settings mockup shows a fully fleshed screen (Profile, Security,
 /// Notifications, Appearance, Subscription, Privacy & consent, Import
 /// history) — tracked as gaps in `docs/stitch-design-brief.md` §8, the

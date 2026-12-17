@@ -31,6 +31,18 @@ class ChatbotApi {
       if (e.type == DioExceptionType.receiveTimeout) {
         throw const ApiError(statusCode: 0, message: 'Penny took too long to answer. Try again in a moment.');
       }
+      // 404 when the assistant route is off ("Not Found" is not for users),
+      // and a 503 with no detail of its own: Penny is unavailable either way.
+      // A 503 that names its reason ("Penny is busy") keeps the server's words.
+      final code = e.response?.statusCode;
+      final data = e.response?.data;
+      final hasDetail = data is Map && data['detail'] is String;
+      if (code == 404 || (code == 503 && !hasDetail)) {
+        throw ApiError(
+          statusCode: code!,
+          message: 'Penny is taking a break right now. Try again later.',
+        );
+      }
       throw ApiClient.errorFrom(e);
     }
   }

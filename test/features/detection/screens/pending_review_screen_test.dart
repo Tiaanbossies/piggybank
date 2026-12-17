@@ -105,7 +105,7 @@ void main() {
     await pumpApp(tester, const PendingReviewScreen(), overrides: overrides());
     await tester.pumpAndSettle();
 
-    expect(find.text('za.co.fnb.connect.itest'), findsOneWidget);
+    expect(find.text('FNB'), findsOneWidget);
     expect(find.textContaining('R\u00A0150,00'), findsOneWidget);
     expect(find.textContaining('Woolworths'), findsWidgets);
     expect(find.widgetWithText(ElevatedButton, 'Confirm'), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hidden at once, but only sent once the Undo window closes.
-    expect(find.text('za.co.fnb.connect.itest'), findsNothing);
+    expect(find.text('FNB'), findsNothing);
     verifyNever(() => mockApi.discardEvent(any()));
     // Clearing the last one ends the loop on a good note (spec §3.3).
     expect(find.byKey(const Key('review-all-caught-up')), findsOneWidget);
@@ -404,6 +404,9 @@ void main() {
 
       await tester.tap(find.text('Confirm all 2'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-confirm-all-dialog')), findsOneWidget);
+      await tester.tap(find.text('Confirm all'));
+      await tester.pumpAndSettle();
       expect(find.text('Confirmed 2'), findsOneWidget);
       expect(find.byKey(const Key('review-all-caught-up')), findsOneWidget);
 
@@ -432,9 +435,38 @@ void main() {
 
       await tester.tap(find.text('Confirm all 2'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm all'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const ValueKey('dismiss-evt-3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dismiss-evt-4')), findsOneWidget);
+      verifyNever(() => mockApi.confirmEvent(
+            any(),
+            accountId: any(named: 'accountId'),
+            category: any(named: 'category'),
+            subcategory: any(named: 'subcategory'),
+            holdingId: any(named: 'holdingId'),
+            quantity: any(named: 'quantity'),
+            pricePerUnit: any(named: 'pricePerUnit'),
+            tradeType: any(named: 'tradeType'),
+          ));
+    });
+
+    testWidgets('Cancel on the Confirm all check sends nothing and keeps every card', (tester) async {
+      when(() => mockApi.listPending())
+          .thenAnswer((_) async => [_suggestedTransaction(), _suggestedTransaction(id: 'evt-4')]);
+      stubConfirmAny();
+      await pumpApp(tester, const PendingReviewScreen(), overrides: overrides());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Confirm all 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('review-confirm-all-dialog')), findsNothing);
       expect(find.byKey(const ValueKey('dismiss-evt-3')), findsOneWidget);
       expect(find.byKey(const ValueKey('dismiss-evt-4')), findsOneWidget);
       verifyNever(() => mockApi.confirmEvent(

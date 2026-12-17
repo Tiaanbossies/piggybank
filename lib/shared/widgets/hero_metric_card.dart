@@ -12,8 +12,8 @@ import 'app_card.dart';
 /// screen. Never repeated as a pattern for lesser numbers.
 ///
 /// An `overline` label, a `display` figure in whole rand (the hero shows no
-/// cents), an optional 8 dp pill bar and a `bodySmall` line. With [onTap]
-/// the whole card is the button.
+/// cents unless [showCents] is set), an optional 8 dp pill bar and a
+/// `bodySmall` line. With [onTap] the whole card is the button.
 class HeroMetricCard extends StatelessWidget {
   const HeroMetricCard({
     required this.label,
@@ -22,11 +22,16 @@ class HeroMetricCard extends StatelessWidget {
     this.deltaText,
     this.progress,
     this.onTap,
+    this.showCents = false,
     super.key,
   });
 
   final String label;
   final String value;
+
+  /// Keeps the cents in [value], as Net worth shows them, instead of
+  /// rounding to whole rand.
+  final bool showCents;
 
   /// [value] as a number. When given, a change counts to the new figure
   /// (M21) instead of snapping.
@@ -55,7 +60,7 @@ class HeroMetricCard extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
     final valueStyle = text.displaySmall?.copyWith(color: t.heroInk);
-    final shown = wholeRand(value);
+    final shown = showCents ? value : wholeRand(value);
     return AppCard(
       color: t.hero,
       onTap: onTap,
@@ -74,7 +79,7 @@ class HeroMetricCard extends StatelessWidget {
                 text: shown,
                 amount: amount!,
                 style: valueStyle,
-                format: (v) => wholeRand(formatZAR(v)),
+                format: (v) => showCents ? formatZAR(v) : wholeRand(formatZAR(v)),
               ),
             if (progress != null) ...[
               const SizedBox(height: AppSpace.s12),

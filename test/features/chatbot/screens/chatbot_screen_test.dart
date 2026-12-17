@@ -92,6 +92,19 @@ void main() {
       expect(find.byType(ChatbotScreen), findsOneWidget);
     });
 
+    testWidgets('a 404 from the chat route says Penny is unavailable, never "Not Found"', (tester) async {
+      final adapter = _FakeAdapter([() => _json(404, {'detail': 'Not Found'})]);
+      await tester.pumpWidget(_wrap(_apiWith(adapter)));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'hi');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('taking a break'), findsOneWidget);
+      expect(find.text('Not Found'), findsNothing);
+    });
+
     testWidgets('a failed first message stays on screen with the error and Retry (QA H1)', (tester) async {
       final adapter = _FakeAdapter([
         () => _json(503, {'detail': 'Penny is busy, try again'}),
