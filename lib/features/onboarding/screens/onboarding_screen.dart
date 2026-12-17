@@ -16,10 +16,9 @@ import '../widgets/speech_bubble.dart';
 /// `plans/piggybank-penny-onboarding-tour.md`), shown once after
 /// registration per the `onboardingRequired` gate in `app_router.dart`.
 ///
-/// Slide order deliberately mirrors `app_shell.dart`'s five bottom-nav
-/// destinations (Home, Invest, Budgets, Assistant, Settings), bookended by a
-/// welcome and a closing slide — if the real tab order ever changes, update
-/// [_pages] to match.
+/// Three slides: welcome, the first real view on Home, and a closing slide.
+/// The tour stops at Home on purpose; the other tabs are found after
+/// activation.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -30,36 +29,18 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  // Straight-line tour (PR 6): three steps to the first real view on Home.
+  // Plan, Invest and Settings are found through the bottom nav after
+  // activation, so their slides were cut. See the PR for the cut copy.
   static const _pages = <TourPage>[
     TourPage(
       title: "Hi, I'm Penny!",
       body: "I'll be your guide to your money — let's take a quick look around.",
     ),
-    // One page per tab, in tab order (UX rework spec §2, A7), then Settings.
     TourPage(
       icon: Icons.home_outlined,
       title: 'Your day at a glance',
-      body: "Home shows what's left to spend this month, what you've spent today, and the one thing worth a look.",
-    ),
-    TourPage(
-      icon: Icons.receipt_long_outlined,
-      title: 'Every rand in one place',
-      body: 'Bank notifications fill in your transactions. Review what was picked up and file it with a tap.',
-    ),
-    TourPage(
-      icon: Icons.pie_chart_outline,
-      title: 'Plan ahead',
-      body: 'Budgets, goals and your savings plan live together under Plan.',
-    ),
-    TourPage(
-      icon: Icons.trending_up_outlined,
-      title: 'Grow it, and ask me',
-      body: "Track your portfolios, TFSA and RA under Invest. Got a question? I'm one tab over.",
-    ),
-    TourPage(
-      icon: Icons.settings_outlined,
-      title: 'Your data, secured',
-      body: 'Tap your avatar for Settings: lock the app with a PIN or biometrics, manage privacy, and export your data.',
+      body: "Home shows what's left to spend this month. Bank notifications, CSV imports or your first transaction fill it in.",
     ),
     TourPage(
       title: "You're all set",

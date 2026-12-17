@@ -27,10 +27,6 @@ const _user = User(id: 'u1', email: 'a@b.com', fullName: 'A B', role: 'user', is
 const _pageTitles = [
   "Hi, I'm Penny!",
   'Your day at a glance',
-  'Every rand in one place',
-  'Plan ahead',
-  'Grow it, and ask me',
-  'Your data, secured',
   "You're all set",
 ];
 
@@ -84,7 +80,7 @@ void main() {
   int activeDotCount(WidgetTester tester) =>
       [for (var i = 0; i < _pageTitles.length; i++) dotWidth(tester, i)].where((w) => w > 16).length;
 
-  testWidgets('all 7 pages are reachable via Next, in the documented order', (tester) async {
+  testWidgets('all 3 pages are reachable via Next, in the documented order', (tester) async {
     await tester.pumpWidget(buildScreen());
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -108,7 +104,6 @@ void main() {
   testWidgets('Skip calls completeOnboarding from any page', (tester) async {
     await tester.pumpWidget(buildScreen());
     await tester.pump(const Duration(milliseconds: 300));
-    await tapNext(tester);
     await tapNext(tester);
 
     await tester.tap(find.text('Skip'));
