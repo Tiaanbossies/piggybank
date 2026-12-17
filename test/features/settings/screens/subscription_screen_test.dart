@@ -103,6 +103,20 @@ void main() {
       );
     });
 
+    testWidgets('beta gate shows the beta Pro state, not the upgrade line', (tester) async {
+      await pumpWith(tester, {
+        'tier': 'free',
+        'status': 'active',
+        'current_period_end': null,
+        'effective_tier': 'pro',
+        'beta_free_pro': true,
+      });
+
+      expect(find.text('Free during the beta'), findsOneWidget);
+      expect(find.text('Pro is not available to buy yet.'), findsNothing);
+      expect(find.text('PRO'), findsOneWidget);
+    });
+
     testWidgets('shows an error message when the fetch fails', (tester) async {
       final adapter = _FakeAdapter([() => _json(500, {'detail': 'server error'})]);
 
