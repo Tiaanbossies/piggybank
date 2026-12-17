@@ -25,7 +25,9 @@ class Subscription {
     required this.currentPeriodEnd,
     this.source,
     this.message,
-  });
+    SubscriptionTier? effectiveTier,
+    this.betaFreePro = false,
+  }) : effectiveTier = effectiveTier ?? tier;
 
   final SubscriptionTier tier;
   final SubscriptionStatus status;
@@ -36,6 +38,18 @@ class Subscription {
   final String? source;
   final String? message;
 
+  /// Tier after the backend's beta gate. Equals [tier] when the backend
+  /// omits `effective_tier` (older backend).
+  final SubscriptionTier effectiveTier;
+
+  /// True while the backend's `BETA_FREE_PRO_ENABLED` gate is on: every
+  /// signed-in user has Pro access, whatever [tier] says.
+  final bool betaFreePro;
+
+  /// Whether the app should treat this user as Pro (no locked badges, no
+  /// upgrade prompts).
+  bool get hasProAccess => effectiveTier == SubscriptionTier.pro || betaFreePro;
+
   factory Subscription.fromJson(Map<String, dynamic> json) => Subscription(
         tier: subscriptionTierFromJson(json['tier'] as String),
         status: subscriptionStatusFromJson(json['status'] as String),
@@ -43,5 +57,8 @@ class Subscription {
             json['current_period_end'] == null ? null : DateTime.parse(json['current_period_end'] as String),
         source: json['source'] as String?,
         message: json['message'] as String?,
+        effectiveTier:
+            json['effective_tier'] == null ? null : subscriptionTierFromJson(json['effective_tier'] as String),
+        betaFreePro: (json['beta_free_pro'] as bool?) ?? false,
       );
 }

@@ -22,7 +22,8 @@ class SubscriptionScreen extends ConsumerWidget {
   const SubscriptionScreen({super.key});
 
   static String planLine(Subscription sub) {
-    if (sub.tier == SubscriptionTier.free) return 'Pro is not available to buy yet.';
+    if (sub.betaFreePro) return 'Free during the beta';
+    if (sub.effectiveTier == SubscriptionTier.free) return 'Pro is not available to buy yet.';
     final end = sub.currentPeriodEnd;
     if (sub.source == 'promo' || sub.source == null) {
       return end == null ? 'Free during the beta' : 'Free during the beta, until ${fullDate(end.toLocal())}';
@@ -66,16 +67,16 @@ class SubscriptionScreen extends ConsumerWidget {
                         children: [
                           GroupRow(
                             leadingIcon: Icons.workspace_premium_outlined,
-                            title: sub.tier == SubscriptionTier.pro ? 'Pro' : 'Free',
+                            title: sub.hasProAccess ? 'Pro' : 'Free',
                             subtitle: planLine(sub),
-                            trailing: _TierBadge(tier: sub.tier),
+                            trailing: _TierBadge(isPro: sub.hasProAccess),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
                       Text('What Pro unlocks', style: Theme.of(context).textTheme.labelMedium),
                       const SizedBox(height: 8),
-                      _FeatureComparisonCard(isPro: sub.tier == SubscriptionTier.pro),
+                      _FeatureComparisonCard(isPro: sub.hasProAccess),
                     ],
                   ),
                 ),
@@ -94,12 +95,11 @@ class SubscriptionScreen extends ConsumerWidget {
 /// screen cards, so this reuses it at badge scale rather than introducing a
 /// third "premium" colour.
 class _TierBadge extends StatelessWidget {
-  const _TierBadge({required this.tier});
-  final SubscriptionTier tier;
+  const _TierBadge({required this.isPro});
+  final bool isPro;
 
   @override
   Widget build(BuildContext context) {
-    final isPro = tier == SubscriptionTier.pro;
     final semantic = Theme.of(context).extension<AppSemanticColors>();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

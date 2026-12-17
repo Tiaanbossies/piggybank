@@ -49,4 +49,47 @@ void main() {
       expect(sub.status, SubscriptionStatus.cancelled);
     });
   });
+
+  group('beta gate fields', () {
+    test('beta_free_pro true grants Pro access even on a stored free tier', () {
+      final sub = Subscription.fromJson({
+        'tier': 'free',
+        'status': 'active',
+        'current_period_end': null,
+        'effective_tier': 'pro',
+        'beta_free_pro': true,
+      });
+
+      expect(sub.tier, SubscriptionTier.free);
+      expect(sub.effectiveTier, SubscriptionTier.pro);
+      expect(sub.betaFreePro, isTrue);
+      expect(sub.hasProAccess, isTrue);
+    });
+
+    test('beta_free_pro false keeps the free tier', () {
+      final sub = Subscription.fromJson({
+        'tier': 'free',
+        'status': 'active',
+        'current_period_end': null,
+        'effective_tier': 'free',
+        'beta_free_pro': false,
+      });
+
+      expect(sub.effectiveTier, SubscriptionTier.free);
+      expect(sub.betaFreePro, isFalse);
+      expect(sub.hasProAccess, isFalse);
+    });
+
+    test('missing effective_tier and beta_free_pro fall back to tier and false', () {
+      final pro = Subscription.fromJson({'tier': 'pro', 'status': 'active', 'current_period_end': null});
+      expect(pro.effectiveTier, SubscriptionTier.pro);
+      expect(pro.betaFreePro, isFalse);
+      expect(pro.hasProAccess, isTrue);
+
+      final free = Subscription.fromJson({'tier': 'free', 'status': 'active', 'current_period_end': null});
+      expect(free.effectiveTier, SubscriptionTier.free);
+      expect(free.betaFreePro, isFalse);
+      expect(free.hasProAccess, isFalse);
+    });
+  });
 }
