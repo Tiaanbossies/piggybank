@@ -15,11 +15,27 @@ import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/icon_chip.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../accounts/providers/accounts_provider.dart';
+import '../../budgets/providers/budgets_provider.dart';
+import '../../summaries/providers/summaries_provider.dart';
 import '../../transactions/models/transaction.dart';
+import '../../transactions/providers/quick_add_providers.dart';
 import '../../transactions/providers/transactions_provider.dart';
 import '../models/import_job.dart';
 import '../models/ocr_result.dart';
 import '../providers/imports_provider.dart';
+
+/// Refreshes everything an imported or scanned transaction shows up in,
+/// including Home's "Left to spend", which is computed from budget progress
+/// rather than from spend. Mirrors `_refreshAfterWrite` in transaction_sheet.dart.
+void refreshAfterTransactionWrite(WidgetRef ref) {
+  ref
+    ..invalidate(transactionsProvider)
+    ..invalidate(recentTransactionsProvider)
+    ..invalidate(todaySpendProvider)
+    ..invalidate(cashflowProvider)
+    ..invalidate(categoryUsageProvider)
+    ..invalidate(currentMonthBudgetProgressProvider);
+}
 
 /// CSV import wizard + Scan Receipt, per DESIGN.md's "What's still not
 /// covered" note: both are "resolved but undesigned" — built here in the
@@ -132,8 +148,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
         _csvStep = 2;
       });
       ref.invalidate(importHistoryProvider);
-      ref.invalidate(transactionsProvider);
-      ref.invalidate(recentTransactionsProvider);
+      refreshAfterTransactionWrite(ref);
     } on ApiError catch (e) {
       setState(() => _uploadError = e.message);
     } finally {
@@ -212,6 +227,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
             transactionDate: _ocrDate,
             description: _ocrDescriptionController.text.trim().isEmpty ? null : _ocrDescriptionController.text.trim(),
           );
+      refreshAfterTransactionWrite(ref);
       setState(() {
         _ocrResult = null;
         _ocrAmountController.clear();
