@@ -57,7 +57,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   Future<void> _attemptInitialUnlock() async {
     final biometricEnabled = ref.read(biometricPreferenceProvider);
-    if (!biometricEnabled) {
+    // No enrolled biometric means no prompt to show: go straight to the PIN.
+    final enrolled = biometricEnabled && await ref.read(authControllerProvider.notifier).hasEnrolledBiometrics();
+    if (!mounted) return;
+    if (!enrolled) {
       setState(() => _showPinEntry = true);
       return;
     }

@@ -69,6 +69,8 @@ void main() {
     when(() => mockSecureStorage.readBiometricRefreshToken()).thenAnswer((_) async => null);
     when(() => mockSecureStorage.clearBiometricRefreshToken()).thenAnswer((_) async {});
     when(() => mockOnboardingStore.isPending(any())).thenReturn(false);
+    // Default: one fingerprint enrolled, so the biometric prompt is offered.
+    when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.fingerprint]);
 
     authController = AuthController(
       authApi: mockAuthApi,
@@ -120,6 +122,25 @@ void main() {
 
       expect(find.text('Use PIN instead'), findsOneWidget);
       expect(authController.state.locked, true);
+    });
+
+    testWidgets('biometric on but none enrolled: goes straight to PIN entry, no prompt', (tester) async {
+      authController.state = const AuthState(
+        status: AuthStatus.authenticated,
+        accessToken: 'token',
+        locked: true,
+        user: User(id: 'u1', email: 'a@b.com', fullName: null, role: 'user', isActive: true, hasPin: true),
+      );
+      when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => []);
+
+      await tester.pumpWidget(buildScreen(adapter: _FakeAdapter([])));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsOneWidget);
+      verifyNever(() => mockLocalAuth.authenticate(
+            localizedReason: any(named: 'localizedReason'),
+            options: any(named: 'options'),
+          ));
     });
 
     testWidgets('biometric disabled preference: goes straight to PIN entry, no biometric prompt', (tester) async {
