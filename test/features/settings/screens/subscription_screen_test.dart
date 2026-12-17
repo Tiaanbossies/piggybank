@@ -68,10 +68,10 @@ void main() {
       expect(find.text('PRO'), findsOneWidget);
     });
 
-    testWidgets('Free says paid Pro is coming soon', (tester) async {
+    testWidgets('Free says Pro is not available to buy yet', (tester) async {
       await pumpWith(tester, {'tier': 'free', 'status': 'active', 'current_period_end': null});
 
-      expect(find.text('Paid Pro is coming soon'), findsOneWidget);
+      expect(find.text('Pro is not available to buy yet.'), findsOneWidget);
     });
 
     testWidgets('there is nothing to buy or cancel in the app', (tester) async {

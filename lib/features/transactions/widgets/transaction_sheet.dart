@@ -10,6 +10,7 @@ import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../accounts/models/account.dart';
 import '../../accounts/providers/accounts_provider.dart';
+import '../../budgets/providers/budgets_provider.dart';
 import '../../categories/models/user_category.dart';
 import '../../categories/providers/categories_provider.dart';
 import '../../categories/widgets/category_field.dart';
@@ -179,7 +180,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
           ..invalidate(recentTransactionsProvider)
           ..invalidate(todaySpendProvider)
           ..invalidate(cashflowProvider)
-          ..invalidate(categoryUsageProvider);
+          ..invalidate(categoryUsageProvider)
+          // Left to spend is computed from budget progress, not from spend.
+          ..invalidate(currentMonthBudgetProgressProvider);
       },
     );
     Navigator.of(context).pop();
@@ -193,7 +196,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
       ..invalidate(recentTransactionsProvider)
       ..invalidate(todaySpendProvider)
       ..invalidate(cashflowProvider)
-      ..invalidate(categoryUsageProvider);
+      ..invalidate(categoryUsageProvider)
+      // Left to spend is computed from budget progress, not from spend.
+      ..invalidate(currentMonthBudgetProgressProvider);
   }
 
   Future<void> _pickDate() async {

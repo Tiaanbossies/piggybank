@@ -15,9 +15,12 @@ import '../../../shared/widgets/mascot_moment.dart';
 import '../../../shared/widgets/swipe_background.dart';
 import '../../accounts/models/account.dart';
 import '../../accounts/providers/accounts_provider.dart';
+import '../../budgets/providers/budgets_provider.dart';
 import '../../portfolios/providers/portfolios_provider.dart';
-import '../../transactions/providers/transactions_provider.dart' show commonCategories;
+import '../../summaries/providers/summaries_provider.dart';
+import '../../transactions/providers/transactions_provider.dart' show commonCategories, recentTransactionsProvider, todaySpendProvider;
 import '../data/detection_api.dart';
+import '../models/bank_display_name.dart';
 import '../models/detected_event.dart';
 import '../providers/detection_provider.dart';
 
@@ -97,7 +100,15 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
       }
     }
     if (failure != null) messenger.showSnackBar(SnackBar(content: Text(failure)));
-    if (sent > 0) container.invalidate(pendingEventsProvider);
+    if (sent > 0) {
+      container
+        ..invalidate(pendingEventsProvider)
+        // A confirmed item becomes a transaction, so Home's figures move too.
+        ..invalidate(recentTransactionsProvider)
+        ..invalidate(todaySpendProvider)
+        ..invalidate(cashflowProvider)
+        ..invalidate(currentMonthBudgetProgressProvider);
+    }
   }
 
   Future<void> _sendConfirm(DetectionApi api, DetectedEvent event, _ConfirmResult result) => api.confirmEvent(
@@ -133,6 +144,26 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
       message: 'Confirmed ${ready.length}',
       commit: (api, e) => _sendConfirm(api, e, results[e.id]!),
     );
+  }
+
+  /// Asks before filing a whole list at once, so one tap can't confirm
+  /// several items nobody has looked at. The Undo window still applies after.
+  Future<void> _confirmAllAfterCheck(List<(DetectedEvent, _ConfirmResult)> ready) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('review-confirm-all-dialog'),
+        title: Text('Confirm ${ready.length} items?'),
+        content: const Text(
+          'Each one is filed under the category Penny suggested. You can still undo for a few seconds after.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Confirm all')),
+        ],
+      ),
+    );
+    if (yes == true) _confirmAll(ready);
   }
 
   void _discard(DetectedEvent event) {
@@ -213,7 +244,7 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                         label: Text('Confirm all ${ready.length}'),
                         onPressed: () {
                           unawaited(AppHaptics.light());
-                          _confirmAll(ready);
+                          unawaited(_confirmAllAfterCheck(ready));
                         },
                       ),
                     );
@@ -318,7 +349,7 @@ class _EventCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppSpace.s8),
                   Expanded(
-                    child: Text(event.sourceRef, style: text.titleSmall, overflow: TextOverflow.ellipsis),
+                    child: Text(bankDisplayName(event.sourceRef), style: text.titleSmall, overflow: TextOverflow.ellipsis),
                   ),
                   if (extracted?['amount'] != null)
                     Text(

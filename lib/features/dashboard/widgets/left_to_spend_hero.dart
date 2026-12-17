@@ -108,6 +108,8 @@ class _Hero extends ConsumerWidget {
           label: 'Left to spend · $month',
           value: formatZAR(amount),
           amount: amount.toDouble(),
+          // Cents, as Net worth shows them: the hero is the figure people check.
+          showCents: true,
           progress: spentShare,
           deltaText: subline,
           onTap: () => _openBudgets(context, ref),
@@ -125,6 +127,7 @@ class _Hero extends ConsumerWidget {
               label: 'Spent this month · $month',
               value: spentThisMonth == null ? '—' : formatZAR(spentThisMonth),
               amount: spentThisMonth?.toDouble(),
+              showCents: true,
               deltaText: subline,
             ),
             Align(
@@ -156,7 +159,7 @@ class _OverBudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final figure = 'Over by ${HeroMetricCard.wholeRand(formatZAR(amount))}';
+    final figure = 'Over by ${formatZAR(amount)}';
     return AppCard(
       key: const Key('hero-over-budget'),
       color: t.dangerContainer,

@@ -22,7 +22,7 @@ class SubscriptionScreen extends ConsumerWidget {
   const SubscriptionScreen({super.key});
 
   static String planLine(Subscription sub) {
-    if (sub.tier == SubscriptionTier.free) return 'Paid Pro is coming soon';
+    if (sub.tier == SubscriptionTier.free) return 'Pro is not available to buy yet.';
     final end = sub.currentPeriodEnd;
     if (sub.source == 'promo' || sub.source == null) {
       return end == null ? 'Free during the beta' : 'Free during the beta, until ${fullDate(end.toLocal())}';
