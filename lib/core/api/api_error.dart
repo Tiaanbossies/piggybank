@@ -26,6 +26,17 @@ class ApiError implements Exception {
   /// Populated only for the consents-required 403 shape.
   final List<Map<String, dynamic>>? consentsMissing;
 
+  /// No HTTP response reached the app: offline, DNS failure, refused
+  /// connection or a timeout. Built by [ApiError.network] with status 0.
+  const ApiError.network({bool timedOut = false})
+      : statusCode = 0,
+        message = timedOut
+            ? 'The server is taking too long to respond. Try again.'
+            : 'No connection. Check your network, then try again.',
+        fieldErrors = null,
+        consentsMissing = null;
+
+  bool get isNetwork => statusCode == 0;
   bool get isValidation => statusCode == 422;
   bool get isConsentsRequired => consentsMissing != null;
 

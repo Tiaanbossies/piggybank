@@ -6,8 +6,10 @@ import '../api/api_config.dart';
 import '../api/api_error.dart';
 import 'auth_api.dart';
 import 'auth_state.dart';
+import 'biometric_preference.dart';
 import 'onboarding_store.dart';
 import 'secure_storage.dart';
+import 'user.dart';
 
 class AuthController extends StateNotifier<AuthState> {
   AuthController({
@@ -15,14 +17,21 @@ class AuthController extends StateNotifier<AuthState> {
     required this._secureStorage,
     required this._localAuth,
     required this._onboardingStore,
-  }) : super(AuthState.initial) {
+    bool Function()? biometricPreferred,
+  })  : _biometricPreferred = biometricPreferred ?? _biometricOnByDefault,
+        super(AuthState.initial) {
     restoreSession();
   }
+
+  static bool _biometricOnByDefault() => true;
 
   final AuthApi _authApi;
   final SecureStorage _secureStorage;
   final LocalAuthentication _localAuth;
   final OnboardingStore _onboardingStore;
+
+  /// Whether the user has biometric unlock switched on (Security screen).
+  final bool Function() _biometricPreferred;
 
   /// Called once at app startup: if a refresh token is already stored,
   /// silently re-authenticate and require an app-lock unlock before the UI
@@ -55,7 +64,7 @@ class AuthController extends StateNotifier<AuthState> {
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
       user: user,
-      locked: true,
+      locked: await _lockRequired(user),
       consentsRequired: consentsRequired,
       onboardingRequired: _onboardingStore.isPending(user.id),
     );
@@ -207,6 +216,18 @@ class AuthController extends StateNotifier<AuthState> {
     if (!state.isAuthenticated && state.biometricLoginAvailable) state = AuthState.unauthenticated();
   }
 
+  /// Whether at least one biometric (fingerprint or face) is enrolled. Sensor
+  /// hardware alone is not enough: [canCheckBiometrics] is true for a
+  /// fingerprint sensor with nothing enrolled, the case that trapped users
+  /// behind the lock screen.
+  Future<bool> hasEnrolledBiometrics() async {
+    try {
+      return (await _localAuth.getAvailableBiometrics()).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _canCheckBiometrics() async {
     try {
       return await _localAuth.canCheckBiometrics || await _localAuth.isDeviceSupported();
@@ -266,8 +287,8 @@ class AuthController extends StateNotifier<AuthState> {
   /// silently unlocked.
   Future<bool> unlockWithBiometrics() async {
     try {
-      final canCheck = await _localAuth.canCheckBiometrics || await _localAuth.isDeviceSupported();
-      if (!canCheck) return false;
+      // Hardware with nothing enrolled cannot unlock: skip the prompt and let the caller show PIN entry.
+      if (!await hasEnrolledBiometrics()) return false;
       final ok = await _localAuth.authenticate(
         localizedReason: 'Unlock Piggybank',
         options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
@@ -294,8 +315,20 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  void lockApp() {
-    if (state.isAuthenticated) state = state.copyWith(locked: true);
+  /// Locks the app after the background timer, but only when there is a
+  /// working unlock method (see [_lockRequired]); otherwise it stays open.
+  Future<void> lockApp() async {
+    if (!state.isAuthenticated) return;
+    if (!await _lockRequired(state.user)) return;
+    state = state.copyWith(locked: true);
+  }
+
+  /// Whether a lock on this session has a way out: a PIN, or biometrics the
+  /// user switched on and that are enrolled on this device. With neither, the
+  /// lock screen could only offer "Log out", so the app opens unlocked.
+  Future<bool> _lockRequired(User? user) async {
+    if (user?.hasPin ?? false) return true;
+    return _biometricPreferred() && await hasEnrolledBiometrics();
   }
 }
 
@@ -309,6 +342,7 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     secureStorage: ref.read(secureStorageProvider),
     localAuth: ref.read(localAuthProvider),
     onboardingStore: ref.read(onboardingStoreProvider),
+    biometricPreferred: () => ref.read(biometricPreferenceProvider),
   );
 });
 

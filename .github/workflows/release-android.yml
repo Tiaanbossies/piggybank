@@ -89,7 +89,8 @@ jobs:
           SYMBOLS="build/symbols/${{ steps.ver.outputs.version }}"
           mkdir -p "$SYMBOLS"
           flutter build apk --release --obfuscate --split-debug-info="$SYMBOLS" \
-            --dart-define=BUILD_DATE="$(date -u +%F)"
+            --dart-define=BUILD_DATE="$(date -u +%F)" \
+            --dart-define=SENTRY_DSN="${{ secrets.SENTRY_DSN }}"
 
       - name: Refuse a debug-signed APK
         run: |

@@ -50,7 +50,7 @@ class _PiggybankAppState extends ConsumerState<PiggybankApp> with WidgetsBinding
       // Access is granted in system settings, so re-check Home's banner on return.
       ref.invalidate(captureProblemProvider);
       if (_backgroundLockTimer.onResumed()) {
-        ref.read(authControllerProvider.notifier).lockApp();
+        unawaited(ref.read(authControllerProvider.notifier).lockApp());
       }
     } else if (state == AppLifecycleState.paused) {
       _backgroundLockTimer.onPaused();

@@ -146,7 +146,10 @@ class ApiClient {
   static ApiError errorFrom(DioException e) {
     final statusCode = e.response?.statusCode;
     if (statusCode == null) {
-      return const ApiError(statusCode: 0, message: 'Network error. Check your connection and try again.');
+      final timedOut = e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout;
+      return ApiError.network(timedOut: timedOut);
     }
     return ApiError.fromResponse(statusCode, e.response?.data);
   }

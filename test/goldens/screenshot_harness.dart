@@ -336,7 +336,13 @@ class _SampleAuth extends StateNotifier<AuthState> implements AuthController {
           user: User(id: 'u1', email: 'thandi@example.com', fullName: 'Thandi Mokoena', role: 'user', isActive: true),
         ));
 
-  /// The lock screen offers biometrics on open; the sample device has none.
+  /// The lock screen offers biometrics on open. The sample device reports a
+  /// fingerprint enrolled so the golden keeps the fingerprint prompt, and the
+  /// prompt then fails, as it did before the no-enrolment change.
+  @override
+  Future<bool> hasEnrolledBiometrics() async => true;
+
+  /// The sample device has no working biometric, so the prompt fails.
   @override
   Future<bool> unlockWithBiometrics() async => false;
 
