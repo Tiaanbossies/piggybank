@@ -76,7 +76,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (_error != null) ...[
                       Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -88,6 +87,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           GroupRow(
                             title: row.title,
                             subtitle: row.subtitle,
+                            // Budget and goal copy has a second sentence; one line cut it off.
+                            subtitleMaxLines: 2,
                             trailing: AppSwitch(
                               value: _valueFor(row.key),
                               onChanged: _busy ? null : (v) => _toggle(row.key, v),
