@@ -107,7 +107,7 @@ class _Intro extends StatelessWidget {
           'Tell Piggybank what this ${formatZAR(premium)} a month covers, and it lays out the facts: '
           'what you pay a year, how that compares with what it covers, and how much it went up. '
           "Leave out policy and ID numbers; they aren't needed.",
-          style: TextStyle(fontSize: 13, color: semantic?.textMuted),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
         ),
       ],
     );

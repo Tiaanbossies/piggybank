@@ -21,6 +21,19 @@ TextStyle moneyTextStyle(BuildContext context, {double? fontSize, FontWeight? fo
   );
 }
 
+/// Caption role: the 12 px labelSmall size in regular weight, without the
+/// overline tracking. For metadata, hints and table headers (Refactoring UI
+/// ch.4: no raw `fontSize` in feature code).
+TextStyle? captionStyle(BuildContext context, {Color? color, FontWeight? weight}) =>
+    Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontWeight: weight ?? FontWeight.w400, letterSpacing: 0);
+
+/// Money held in a String, at the 16 px row role (titleMedium, Plus Jakarta
+/// Sans, w700) with tabular figures. For values already formatted; prefer
+/// `MoneyText` when the value is a number.
+TextStyle? moneyRowStyle(BuildContext context, {Color? color}) => Theme.of(
+  context,
+).textTheme.titleMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]);
+
 abstract final class AppTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);

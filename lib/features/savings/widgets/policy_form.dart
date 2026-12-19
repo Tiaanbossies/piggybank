@@ -357,7 +357,7 @@ class _AssetPicker extends ConsumerWidget {
           isCar
               ? 'Add your car to your Assets list to compare the cover with what it is worth.'
               : 'Add the property to your Assets list to compare the cover with its value.',
-          style: TextStyle(fontSize: 12, color: semantic?.textMuted),
+          style: captionStyle(context, color: semantic?.textMuted),
         ),
       );
     }

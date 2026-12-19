@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
-import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../asset_class_style.dart';
 import '../providers/portfolios_provider.dart';
 import 'holding_detail_sheet.dart';
@@ -63,7 +63,7 @@ class AllHoldingsScreen extends ConsumerWidget {
                             leadingIcon: assetClassIcons[holding.assetClass],
                             title: holding.ticker,
                             subtitle: '${holding.name} · ${portfolio.name}',
-                            trailing: Text(formatZAR(holding.marketValue), style: moneyTextStyle(context, fontSize: 14)),
+                            trailing: MoneyText(holding.marketValue, size: MoneySize.dense),
                             onTap: () => showHoldingDetailSheet(context, holding: holding),
                           ),
                         ),
