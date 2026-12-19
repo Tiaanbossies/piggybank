@@ -197,11 +197,11 @@ class _QuietDay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       key: const Key('hero-quiet-day'),
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpace.s8),
       child: Row(
         children: [
           const MascotMoment(asset: MascotMoment.sleeping, size: 28),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.s8),
           Text('Quiet day so far', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../models/transaction.dart';
 
 /// A transaction's amount as a list shows it (visual spec §3): tabular
@@ -31,12 +32,14 @@ class SignedAmount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Text(
-      format(amount, type),
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: type == TransactionType.income ? t.positive : t.ink,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+    return MoneyText(
+      amount.abs(),
+      sign: switch (type) {
+        TransactionType.expense => '−',
+        TransactionType.income => '+',
+        TransactionType.transfer => '',
+      },
+      color: type == TransactionType.income ? t.positive : t.ink,
     );
   }
 }

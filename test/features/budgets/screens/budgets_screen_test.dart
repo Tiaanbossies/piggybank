@@ -69,7 +69,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No budgets for this month.'), findsOneWidget);
-      expect(find.text('Tap "Add budget" below to set one up.'), findsOneWidget);
+      expect(find.text('Set a limit for a category, or one for the whole month.'), findsOneWidget);
+      expect(find.byKey(const Key('budgets-empty-add')), findsOneWidget);
       expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
       expect(find.byType(ProgressCard), findsNothing);
     });

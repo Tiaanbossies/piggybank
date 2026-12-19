@@ -300,8 +300,8 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.s4,
               children: [
                 for (final c in chips)
                   ChoiceChip(
