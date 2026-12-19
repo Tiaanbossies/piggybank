@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../features/detection/native/notification_listener_channel.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_error.dart';
@@ -18,6 +21,7 @@ class AuthController extends StateNotifier<AuthState> {
     required this._localAuth,
     required this._onboardingStore,
     bool Function()? biometricPreferred,
+    this._bindNotificationOwner,
   })  : _biometricPreferred = biometricPreferred ?? _biometricOnByDefault,
         super(AuthState.initial) {
     restoreSession();
@@ -33,12 +37,28 @@ class AuthController extends StateNotifier<AuthState> {
   /// Whether the user has biometric unlock switched on (Security screen).
   final bool Function() _biometricPreferred;
 
+  /// Binds the native notification queue to the signed-in user (F-02). Null in tests.
+  final Future<void> Function(String? userId)? _bindNotificationOwner;
+
+  /// Binds the phone's notification queue to [userId], or unbinds it with null.
+  /// Errors are swallowed: with no native queue (tests, iOS) there is nothing to
+  /// bind. A failed sign-out wipe still cannot leak data across users, because
+  /// the next sign-in binds its own owner, and any change of owner wipes.
+  void _bindOwner(String? userId) {
+    final bind = _bindNotificationOwner;
+    if (bind == null) return;
+    // Dispatched, not awaited: platform-channel calls are handled in order, so the
+    // owner is set before any later flush, and sign-in state is never held back for it.
+    unawaited(bind(userId).catchError((_) {}));
+  }
+
   /// Called once at app startup: if a refresh token is already stored,
   /// silently re-authenticate and require an app-lock unlock before the UI
   /// unblurs. Otherwise the user lands on the login screen.
   Future<void> restoreSession() async {
     final refreshToken = await _secureStorage.readRefreshToken();
     if (refreshToken == null) {
+      _bindOwner(null);
       state = AuthState.unauthenticated(
         biometricLoginAvailable: await _secureStorage.readBiometricRefreshToken() != null,
       );
@@ -54,12 +74,14 @@ class AuthController extends StateNotifier<AuthState> {
     }
     if (pair == null) {
       await _secureStorage.clearRefreshToken();
+      _bindOwner(null);
       state = AuthState.unauthenticated();
       return;
     }
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
@@ -77,6 +99,7 @@ class AuthController extends StateNotifier<AuthState> {
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
@@ -95,6 +118,7 @@ class AuthController extends StateNotifier<AuthState> {
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     await _onboardingStore.markPending(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
@@ -157,6 +181,8 @@ class AuthController extends StateNotifier<AuthState> {
   /// fingerprint" (QA A5). Otherwise, and always from the lock screen and
   /// account deletion, it's revoked server-side and nothing is kept.
   Future<void> logout({bool keepBiometricLogin = false}) async {
+    // Unbind first, so the phone's queue is wiped even if the server call below fails.
+    _bindOwner(null);
     final refreshToken = await _secureStorage.readRefreshToken();
     if (keepBiometricLogin && refreshToken != null && await _canCheckBiometrics()) {
       await _secureStorage.writeBiometricRefreshToken(refreshToken);
@@ -185,12 +211,14 @@ class AuthController extends StateNotifier<AuthState> {
     final pair = await _authApi.refresh(kept);
     await _secureStorage.clearBiometricRefreshToken();
     if (pair == null) {
+      _bindOwner(null);
       state = AuthState.unauthenticated();
       return false;
     }
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
@@ -277,6 +305,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> handleSessionExpired() async {
+    _bindOwner(null);
     await _secureStorage.clearRefreshToken();
     state = AuthState.unauthenticated();
   }
@@ -343,6 +372,7 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     localAuth: ref.read(localAuthProvider),
     onboardingStore: ref.read(onboardingStoreProvider),
     biometricPreferred: () => ref.read(biometricPreferenceProvider),
+    bindNotificationOwner: NotificationListenerChannel().setQueueOwner,
   );
 });
 
