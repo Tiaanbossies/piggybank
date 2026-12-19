@@ -21,6 +21,40 @@ final _amountPattern = RegExp(r'R\s?\d{1,3}(?:[\s ]\d{3})*(?:[.,]\d{1,2})?');
 String scrubText(String text) =>
     text.replaceAll(_emailPattern, '[email]').replaceAllMapped(_amountPattern, (_) => 'R[amount]');
 
+/// Query parameters whose values never leave the device (F-14).
+const _sensitiveQueryParams = {'token', 'access_token', 'refresh_token', 'password', 'code', 'email', 'key', 'api_key'};
+
+/// Redacts sensitive query values in a URL and scrubs the rest of its text.
+String scrubUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasQuery) return scrubText(url);
+  final params = {
+    for (final e in uri.queryParameters.entries)
+      e.key: _sensitiveQueryParams.contains(e.key.toLowerCase()) ? 'redacted' : scrubText(e.value),
+  };
+  return uri.replace(queryParameters: params).toString();
+}
+
+/// Sentry `beforeBreadcrumb`. Breadcrumb `data` can carry URLs and amounts
+/// (HTTP and UI breadcrumbs), so each string value is scrubbed, not just `message`.
+Breadcrumb? scrubBreadcrumb(Breadcrumb? crumb, Hint hint) {
+  if (crumb == null) return null;
+  final text = crumb.message;
+  if (text != null) crumb.message = scrubText(text);
+  final data = crumb.data;
+  if (data != null) {
+    crumb.data = {
+      for (final e in data.entries)
+        e.key: switch (e.value) {
+          final String s when s.contains('://') => scrubUrl(s),
+          final String s => scrubText(s),
+          final other => other,
+        },
+    };
+  }
+  return crumb;
+}
+
 /// Sentry `beforeSend`. Drops the request (headers, bodies, URL) and the user,
 /// then scrubs the message, exception values and breadcrumb text.
 SentryEvent? scrubSentryEvent(SentryEvent event, Hint hint) {
@@ -70,6 +104,7 @@ Future<void> startApp(Widget app) async {
       options.release = 'piggybank@${info.version}+${info.buildNumber}';
       options.environment = kReleaseMode ? 'production' : 'development';
       options.beforeSend = scrubSentryEvent;
+      options.beforeBreadcrumb = scrubBreadcrumb;
     },
     appRunner: () {
       installErrorHooks(reportToSentry: true);

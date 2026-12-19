@@ -83,17 +83,32 @@ class NotificationListenerChannel {
     );
   }
 
+  /// Binds the native queue to the signed-in user (F-02). Pass the user id at
+  /// sign-in and null at sign-out. A change of owner wipes the phone's queue,
+  /// allowlists, seen senders and trim count, so nothing captured for one
+  /// user can be uploaded under another.
+  Future<void> setQueueOwner(String? userId) =>
+      _channel.invokeMethod<void>('setQueueOwner', {'userId': userId});
+
   /// Non-destructive read of the queued items (oldest first, capped at the
-  /// backend's ~25-item ingest batch size). Callers must call
-  /// [acknowledgeQueuedItems] only after a *successful* upload — peeking
-  /// never removes anything, so a failed upload never loses data.
-  Future<List<Map<String, dynamic>>> peekQueuedItems() async {
-    final result = await _channel.invokeMethod<List<dynamic>>('peekQueuedItems');
+  /// backend's ~25-item ingest batch size). Returns nothing unless the queue
+  /// belongs to [ownerUserId]. Callers must call [acknowledgeQueuedItems]
+  /// only after a *successful* upload — peeking never removes anything, so a
+  /// failed upload never loses data.
+  Future<List<Map<String, dynamic>>> peekQueuedItems({required String ownerUserId}) async {
+    final result = await _channel.invokeMethod<List<dynamic>>(
+      'peekQueuedItems',
+      {'ownerUserId': ownerUserId},
+    );
     return (result ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   /// Removes the first [count] items from the front of the native queue —
-  /// call only once the backend has confirmed it received them.
-  Future<void> acknowledgeQueuedItems(int count) =>
-      _channel.invokeMethod<void>('acknowledgeQueuedItems', {'count': count});
+  /// call only once the backend has confirmed it received them. Does nothing
+  /// if the queue now belongs to a different user.
+  Future<void> acknowledgeQueuedItems(int count, {required String ownerUserId}) =>
+      _channel.invokeMethod<void>(
+        'acknowledgeQueuedItems',
+        {'count': count, 'ownerUserId': ownerUserId},
+      );
 }

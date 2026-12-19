@@ -62,7 +62,7 @@ void main() {
           ConsentRecord(
             id: 'c1',
             documentType: 'notification_email_detection',
-            documentVersion: '1.0',
+            documentVersion: '1.1',
             acceptedAt: DateTime(2026, 9, 1),
           ),
         ]);
@@ -93,7 +93,7 @@ void main() {
             ConsentRecord(
               id: 'c1',
               documentType: 'notification_email_detection',
-              documentVersion: '1.0',
+              documentVersion: '1.1',
               acceptedAt: DateTime(2026, 9, 1),
             ),
           ]);

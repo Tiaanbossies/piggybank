@@ -18,6 +18,10 @@ import java.util.TimeZone
  * Notification/email detection feature (plan §3, Phase D — notifications
  * only; Gmail is server-side, Phase C).
  *
+ * Nothing is captured without a signed-in owner (F-02): Dart pushes the
+ * owner in at sign-in and clears it at sign-out, and [QueueStore] wipes the
+ * phone's copy of the previous owner's data on any change.
+ *
  * The allowlist filter runs HERE, in the native callback, before anything
  * reaches Dart or crosses the platform channel — a notification from a
  * package not on the synced allowlist is dropped in this function and
@@ -26,15 +30,12 @@ import java.util.TimeZone
  * read, parsed, or sent anywhere."
  *
  * The allowlist and the capture queue both live in one SharedPreferences
- * file (not a database — a capped list of small text blobs doesn't
- * warrant one), shared with MainActivity's platform-channel handler, which
- * is the only other reader/writer of these keys.
+ * file. The queue is sealed at rest by [QueueStore]; the rest is plain
+ * (package names, the owner id, and the capped sender names).
  *
  * The finer filter lives in [DetectionFilter]. Its sender checks drop hard
- * (a messaging app reads nothing until the user ticks a sender); the
- * currency-amount shape check still runs in SHADOW MODE, attached to the
- * queued item as `filter_verdict` so `GET /detection/filter-report` can say
- * whether it would ever have dropped a real transaction.
+ * (a messaging app reads nothing until the user ticks a sender), and so does
+ * the currency-amount shape check (F-26): only a `capture` verdict is stored.
  */
 class DetectionNotificationListenerService : NotificationListenerService() {
 
@@ -56,6 +57,9 @@ class DetectionNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // No signed-in owner, nothing is read or stored (F-02).
+        if (QueueStore.owner(prefs()) == null) return
+
         val packageName = sbn.packageName
         val allowlist = prefs().getStringSet(KEY_ALLOWLIST, emptySet()) ?: emptySet()
         if (packageName !in allowlist) return
@@ -73,11 +77,15 @@ class DetectionNotificationListenerService : NotificationListenerService() {
         val sender = title?.trim()?.takeIf { it.isNotEmpty() }
         val rawText = if (sender == null) body else "$sender: $body"
 
-        // Remembered even when dropped below: the settings dialog can only
-        // offer a bank's sender once the phone has seen it.
+        // Only for apps the user added (checked above), capped at
+        // MAX_SEEN_SENDERS_PER_PACKAGE (F-27). Remembered even when dropped
+        // below: the settings dialog can only offer a bank's sender once the
+        // phone has seen it.
         if (sender != null) rememberSeenSender(packageName, sender)
         val verdict = DetectionFilter.verdict(packageName, sender, body, senderAllowlist()[packageName].orEmpty())
-        if (DetectionFilter.drops(verdict)) return
+        // Only a capture verdict is stored (F-26): no amount, or a sender the
+        // user did not tick, never reaches disk.
+        if (!DetectionFilter.persists(verdict)) return
         enqueue(packageName, rawText, sbn.postTime, sender, verdict)
     }
 
@@ -94,15 +102,14 @@ class DetectionNotificationListenerService : NotificationListenerService() {
         val forPackage = seen[packageName].orEmpty()
         if (sender in forPackage) return
 
-        // Newest kept, oldest evicted: in a messaging app the first 50 names
-        // are mostly people, and the bank's sender must still get a place.
-        val updated = JSONObject(prefs().getString(KEY_SEEN_SENDERS, "{}"))
+        // Newest kept, oldest evicted, so a recent bank sender always gets a place.
+        val updated = JSONObject(prefs().getString(KEY_SEEN_SENDERS, "{}") ?: "{}")
         updated.put(packageName, JSONArray((forPackage + sender).toList().takeLast(MAX_SEEN_SENDERS_PER_PACKAGE)))
         prefs().edit().putString(KEY_SEEN_SENDERS, updated.toString()).apply()
     }
 
     private fun readPackageToNames(key: String): Map<String, Set<String>> {
-        val root = JSONObject(prefs().getString(key, "{}"))
+        val root = JSONObject(prefs().getString(key, "{}") ?: "{}")
         return root.keys().asSequence().associateWith { packageName ->
             val names = root.optJSONArray(packageName) ?: JSONArray()
             (0 until names.length()).mapNotNull { names.optString(it).takeIf(String::isNotEmpty) }.toSet()
@@ -117,8 +124,7 @@ class DetectionNotificationListenerService : NotificationListenerService() {
         filterVerdict: String,
     ) {
         val sharedPrefs = prefs()
-        // A corrupt queue would otherwise throw here on every notification; start a fresh one (F14).
-        val queue = runCatching { JSONArray(sharedPrefs.getString(KEY_QUEUE, "[]")) }.getOrElse { JSONArray() }
+        val queue = QueueStore.readQueue(sharedPrefs)
         val item = JSONObject().apply {
             put("source_ref", packageName)
             put("raw_text", rawText.take(MAX_RAW_TEXT_CHARS))
@@ -143,8 +149,9 @@ class DetectionNotificationListenerService : NotificationListenerService() {
         // The trim count lets an in-flight upload's acknowledge skip items the cap already removed,
         // instead of deleting newer unsent ones from the front (F14).
         val dropped = queue.length() - trimmed.length()
+        // No Keystore key means nothing is stored at all, rather than stored in clear.
+        if (!QueueStore.writeQueue(sharedPrefs, trimmed)) return
         sharedPrefs.edit()
-            .putString(KEY_QUEUE, trimmed.toString())
             .putLong(KEY_TRIMMED_TOTAL, sharedPrefs.getLong(KEY_TRIMMED_TOTAL, 0) + dropped)
             .apply()
     }
@@ -158,19 +165,20 @@ class DetectionNotificationListenerService : NotificationListenerService() {
     companion object {
         const val PREFS_NAME = "detection_notification_queue"
         const val KEY_ALLOWLIST = "allowlist_packages"
-        const val KEY_QUEUE = "queued_items"
         const val KEY_TRIMMED_TOTAL = "queued_items_trimmed_total"
+        const val KEY_SENDER_ALLOWLIST = "allowlist_senders"
+        const val KEY_SEEN_SENDERS = "seen_senders"
+
+        /** Smaller than before (F-04): the queue holds only unsent items, and less is on the phone. */
+        const val MAX_QUEUE_SIZE = 50
+        const val MAX_RAW_TEXT_CHARS = 4000
+        const val MAX_SENDER_CHARS = 255
+        const val MAX_SEEN_SENDERS_PER_PACKAGE = 10
 
         /** How many of the [count] peeked items are still at the front of the queue to remove,
          * given that the size cap dropped [trimmedSincePeek] items from the front since the peek. */
         fun ackRemoveCount(count: Int, trimmedSincePeek: Long): Int =
             (count.toLong() - trimmedSincePeek).coerceIn(0L, count.coerceAtLeast(0).toLong()).toInt()
-        const val KEY_SENDER_ALLOWLIST = "allowlist_senders"
-        const val KEY_SEEN_SENDERS = "seen_senders"
-        const val MAX_QUEUE_SIZE = 200
-        const val MAX_RAW_TEXT_CHARS = 4000
-        const val MAX_SENDER_CHARS = 255
-        const val MAX_SEEN_SENDERS_PER_PACKAGE = 50
 
         // shortcut: in-memory, so a cold app start reads null until the system
         // binds us (usually within a second); the banner re-checks on resume.

@@ -1,11 +1,11 @@
-/// Hardcoded consent-document copy, ported verbatim from
-/// `finance-app.v3-main/frontend/src/pages/PrivacyPolicyPage.tsx` and
-/// `TermsOfServicePage.tsx` — real, already-written product copy (both
-/// "Draft — version 1.0"), not placeholder text.
+/// Hardcoded consent-document copy. Real product copy, not placeholder text.
 ///
-/// TODO: keep in manual sync with `backend/app/consents/required.py`'s
-/// `REQUIRED_DOCUMENTS` registry if either document's version is ever
-/// bumped there — nothing wires these together automatically.
+/// The document types and versions here must match
+/// `piggybank-backend/backend/app/consents/required.py` 1:1:
+/// `privacy_policy` 1.1, `terms_of_service` 1.0, and
+/// `notification_email_detection` 1.1. Nothing wires these together
+/// automatically, and `test/features/consent/consent_documents_test.dart`
+/// pins the values.
 class ConsentDocument {
   const ConsentDocument({
     required this.documentType,
@@ -33,11 +33,11 @@ class ConsentDocument {
 
 const privacyPolicyDocument = ConsentDocument(
   documentType: 'privacy_policy',
-  documentVersion: '1.0',
+  documentVersion: '1.1',
   label: 'Privacy Policy',
   summary: 'How we collect, store, and use your personal and financial data.',
   body: '''
-Draft — version 1.0. This document is being prepared in line with South Africa's Protection of Personal Information Act (POPIA) and has not yet had formal legal review. It describes what the app actually does today, honestly and specifically, rather than generic boilerplate.
+Draft — version 1.1. This document is being prepared in line with South Africa's Protection of Personal Information Act (POPIA) and has not yet had formal legal review. It describes what the app actually does today, honestly and specifically, rather than generic boilerplate.
 
 WHAT WE COLLECT
 
@@ -49,11 +49,19 @@ Solely to provide the app's core function: tracking and presenting your personal
 
 WHERE IT'S PROCESSED AND STORED
 
-Your data is stored in a PostgreSQL database on infrastructure we operate directly, not a third-party cloud database service. Two features send limited data to external processors:
+Your app data is stored in a PostgreSQL database on infrastructure we operate directly, not a third-party cloud database service.
 
-• AI chat and insights (only if enabled on your account): your questions and relevant account context are sent to a self-hosted language model running on our own infrastructure — not a third-party AI vendor.
+Some features send text to an external AI routing service, OpenRouter, which passes it to AI providers in the United States. This happens only when you use one of these features:
 
-• CSV import category cleanup: when you import a bank statement, transaction description text may be sent to Anthropic's Claude API (a US-based AI provider) to suggest consistent category names. This is the one point where data currently leaves South Africa. If you'd rather it didn't, you can categorize imported transactions manually instead.
+• AI chat (Penny) and AI insights, transaction categorisation, and merchant name clean-up: the text needed for the request — your questions, relevant account context, transaction descriptions — is sent to OpenRouter and processed by US-hosted providers.
+
+• Notification and email transaction detection, if you turn it on (see that consent): the notification or email text you have allowed is processed the same way.
+
+For all of these, we only allow providers set to zero data retention and to deny data collection, and a request is refused rather than sent to any other provider if none of those are available. This means the text leaves South Africa for processing under those zero-retention rules. It is not used to train AI models.
+
+• Receipt photo reading (only when you upload a receipt image): the image is read on our server. Anthropic's Claude API (a US-based AI provider) is used for this only if we enable it on the server. It is not enabled at present, so receipt images are not sent to Anthropic.
+
+• CSV bank statement import: transaction descriptions are sent through OpenRouter, as above, to suggest consistent category names. If you'd rather it didn't, you can categorise imported transactions manually instead.
 
 HOW LONG WE KEEP IT
 
@@ -65,7 +73,7 @@ Under POPIA, you can ask to see what personal information we hold about you, ask
 
 SECURITY
 
-Sessions use short-lived access tokens kept in memory (never in browser storage) and a longer-lived refresh token in an HttpOnly cookie that JavaScript can't read. All production traffic is served over HTTPS.
+Sessions use short-lived access tokens kept in memory (never in browser storage) and a longer-lived refresh token in an HttpOnly cookie that JavaScript can't read. All production traffic is served over HTTPS. Notification text you allow for detection is queued on your phone encrypted with a key held in the Android Keystore, and is cleared when you log out.
 ''',
 );
 
@@ -115,28 +123,28 @@ const consentDocuments = [privacyPolicyDocument, termsOfServiceDocument];
 /// endpoints, not the whole app.
 const notificationEmailDetectionConsentDocument = ConsentDocument(
   documentType: 'notification_email_detection',
-  documentVersion: '1.0',
+  documentVersion: '1.1',
   label: 'Notification & email transaction detection',
   summary: 'Let Piggybank read notifications/emails from apps and senders you specifically choose, to suggest transactions.',
   body: '''
-Draft — version 1.0. Describes an opt-in feature: nothing here happens until you also add at least one app or email sender to the allowlist on the setup screen.
+Draft — version 1.1. Describes an opt-in feature: nothing here happens until you also add at least one app or email sender to the allowlist on the setup screen.
 
 WHAT THIS FEATURE DOES
 
-When enabled and set up, Piggybank reads notification banners from the specific banking/investment apps you choose (never any other app) and, once you connect Gmail, emails from the specific sender addresses you choose (never your whole inbox). It uses a locally-hosted AI model to try to extract a transaction, dividend, or trade from that text.
+When enabled and set up, Piggybank reads notification banners from the specific banking/investment apps you choose (never any other app) and, once you connect Gmail, emails from the specific sender addresses you choose (never your whole inbox). It uses an AI model to try to extract a transaction, dividend, or trade from that text.
 
 Nothing is created automatically. Every extracted item lands in a review queue you must confirm or discard yourself before it becomes a real transaction, dividend, or trade in your data.
 
 WHAT'S EXCLUDED BY DESIGN
 
-Notifications from apps you haven't explicitly added are never read, parsed, captured, or sent anywhere — filtering happens on your device before anything leaves it. The same applies to email: only messages from senders you've explicitly added are ever looked at, and only your own account's Gmail, never anyone else's.
+Notifications from apps you haven't explicitly added are never read, parsed, captured, or sent anywhere — filtering happens on your device before anything leaves it. Notifications from your allowed apps that don't mention a currency amount are dropped on your device too. Sender names from messaging apps are remembered on your device only for apps you have added, up to 10 per app, and are cleared when you log out. The same applies to email: only messages from senders you've explicitly added are ever looked at, and only your own account's Gmail, never anyone else's.
 
 WHERE THE TEXT GOES
 
-Notification/email text you've allowlisted is sent to Piggybank's backend and processed by the same self-hosted AI model used for other in-app AI features (see the main Privacy Policy) — never a third-party AI vendor, never leaves South Africa for this feature specifically.
+Notification and email text you've allowlisted is sent to Piggybank's backend and processed to extract a transaction. That text is routed through OpenRouter to US-hosted AI providers that are set to zero data retention and to deny data collection, the same as the other AI features described in the Privacy Policy. This text therefore leaves South Africa for processing under those zero-retention rules.
 
 TURNING IT OFF
 
-Remove an app or sender from the allowlist at any time to stop it being read; disconnecting Gmail (Settings) revokes that access entirely. This consent itself has no separate withdrawal step today — removing every allowlisted source and disconnecting Gmail achieves the same practical effect.
+Remove an app or sender from the allowlist at any time to stop it being read; disconnecting Gmail (Settings) revokes that access entirely. Logging out clears the notification queue and your device-side allowlist. This consent itself has no separate withdrawal step today — removing every allowlisted source and disconnecting Gmail achieves the same practical effect.
 ''',
 );

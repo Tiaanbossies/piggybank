@@ -70,10 +70,14 @@ class MainActivity : FlutterFragmentActivity() {
                 "seenSenders" -> result.success(
                     readPackageToNames(DetectionNotificationListenerService.KEY_SEEN_SENDERS)
                 )
-                "peekQueuedItems" -> result.success(peekQueuedItems())
+                "setQueueOwner" -> {
+                    QueueStore.setOwner(detectionPrefs(), call.argument<String>("userId"))
+                    result.success(null)
+                }
+                "peekQueuedItems" -> result.success(peekQueuedItems(call.argument<String>("ownerUserId")))
                 "acknowledgeQueuedItems" -> {
                     val count = (call.argument<Int>("count")) ?: 0
-                    acknowledgeQueuedItems(count)
+                    acknowledgeQueuedItems(call.argument<String>("ownerUserId"), count)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -113,7 +117,9 @@ class MainActivity : FlutterFragmentActivity() {
     // the risk is the size cap trimming between peek and acknowledge (F14).
     private var trimmedAtPeek = 0L
 
-    private fun peekQueuedItems(): List<Map<String, Any?>> {
+    private fun peekQueuedItems(requestedOwner: String?): List<Map<String, Any?>> {
+        // A queue that belongs to someone else is never uploaded (F-02).
+        if (!QueueStore.ownerMatches(QueueStore.owner(detectionPrefs()), requestedOwner)) return emptyList()
         val array = pruneQueue()
         trimmedAtPeek = detectionPrefs().getLong(DetectionNotificationListenerService.KEY_TRIMMED_TOTAL, 0)
         val limit = minOf(array.length(), ingestBatchLimit)
@@ -141,12 +147,8 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private fun pruneQueue(): JSONArray {
         val prefs = detectionPrefs()
-        // A queue that no longer parses can't be recovered item by item; reset it rather than crash every peek.
-        val array = runCatching { JSONArray(prefs.getString(DetectionNotificationListenerService.KEY_QUEUE, "[]")) }
-            .getOrElse {
-                prefs.edit().putString(DetectionNotificationListenerService.KEY_QUEUE, "[]").apply()
-                JSONArray()
-            }
+        // A queue that no longer parses is reset by QueueStore rather than crashing every peek.
+        val array = QueueStore.readQueue(prefs)
         val allowlist = readPackageToNames(DetectionNotificationListenerService.KEY_SENDER_ALLOWLIST)
         val kept = JSONArray()
         for (i in 0 until array.length()) {
@@ -157,16 +159,15 @@ class MainActivity : FlutterFragmentActivity() {
             if (obj.optString("captured_at").isEmpty()) continue
             val sender = obj.optString("sender").takeIf { it.isNotEmpty() }
             val verdict = DetectionFilter.verdict(pkg, sender, rawText, allowlist[pkg].orEmpty().toSet())
-            if (!DetectionFilter.drops(verdict)) kept.put(obj)
+            // Also drops no-amount items queued before F-26 (only a capture verdict is kept).
+            if (DetectionFilter.persists(verdict)) kept.put(obj)
         }
-        if (kept.length() != array.length()) {
-            prefs.edit().putString(DetectionNotificationListenerService.KEY_QUEUE, kept.toString()).apply()
-        }
+        if (kept.length() != array.length()) QueueStore.writeQueue(prefs, kept)
         return kept
     }
 
     private fun readPackageToNames(key: String): Map<String, List<String>> {
-        val root = JSONObject(detectionPrefs().getString(key, "{}"))
+        val root = JSONObject(detectionPrefs().getString(key, "{}") ?: "{}")
         return root.keys().asSequence().associateWith { packageName ->
             val names = root.optJSONArray(packageName) ?: JSONArray()
             (0 until names.length()).mapNotNull { names.optString(it).takeIf(String::isNotEmpty) }
@@ -186,10 +187,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** Removes the first [count] items (oldest first) from the stored
      * queue — call only after the backend has confirmed receipt. */
-    private fun acknowledgeQueuedItems(count: Int) {
+    private fun acknowledgeQueuedItems(requestedOwner: String?, count: Int) {
         val prefs = detectionPrefs()
-        val array = runCatching { JSONArray(prefs.getString(DetectionNotificationListenerService.KEY_QUEUE, "[]")) }
-            .getOrElse { JSONArray() }
+        // Never removes from a queue that now belongs to another user (F-02).
+        if (!QueueStore.ownerMatches(QueueStore.owner(prefs), requestedOwner)) return
+        val array = QueueStore.readQueue(prefs)
         val trimmedSincePeek =
             prefs.getLong(DetectionNotificationListenerService.KEY_TRIMMED_TOTAL, 0) - trimmedAtPeek
         val remove = DetectionNotificationListenerService.ackRemoveCount(count, trimmedSincePeek)
@@ -197,6 +199,6 @@ class MainActivity : FlutterFragmentActivity() {
         for (i in remove until array.length()) {
             remaining.put(array.get(i))
         }
-        prefs.edit().putString(DetectionNotificationListenerService.KEY_QUEUE, remaining.toString()).apply()
+        QueueStore.writeQueue(prefs, remaining)
     }
 }

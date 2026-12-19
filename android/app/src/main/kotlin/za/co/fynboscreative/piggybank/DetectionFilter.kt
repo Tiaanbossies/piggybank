@@ -73,4 +73,11 @@ object DetectionFilter {
 
     fun drops(verdict: String): Boolean =
         verdict == VERDICT_MESSAGING_NO_SENDERS || verdict == VERDICT_SENDER_NOT_ALLOWED
+
+    /**
+     * Only a `capture` verdict is written to the queue (F-26). The amount-shape
+     * check is no longer shadow-only: a notification without a currency amount
+     * is dropped on the phone before it is stored.
+     */
+    fun persists(verdict: String): Boolean = verdict == VERDICT_CAPTURE
 }
