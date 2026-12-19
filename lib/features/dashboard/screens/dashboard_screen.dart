@@ -277,7 +277,7 @@ class _SavingsCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: text.titleSmall?.copyWith(color: overview.targetMet ? t.positive : t.ink)),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.s4),
                 Text(subtitle, style: text.bodySmall?.copyWith(color: t.muted)),
               ],
             ),
@@ -524,11 +524,18 @@ class _RecentTransactionsPreview extends ConsumerWidget {
             ),
             data: (page) {
               if (page.items.isEmpty) {
-                return const EmptyState(
-                  key: ValueKey('empty'),
+                // Secondary, not primary: Home's Add button is already the
+                // view's one primary action (acceptance: one primary per view).
+                return EmptyState(
+                  key: const ValueKey('empty'),
                   icon: Icons.receipt_long_outlined,
                   title: 'No transactions yet.',
-                  topPadding: 24,
+                  topPadding: AppSpace.sectionGap,
+                  action: OutlinedButton(
+                    key: const Key('home-empty-add'),
+                    onPressed: () => showTransactionSheet(context),
+                    child: const Text('Add a transaction'),
+                  ),
                 );
               }
               return GroupCard(

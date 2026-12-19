@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/shrinking_fab.dart';
 import '../../../shared/widgets/sliding_segments.dart';
 import '../../../shared/widgets/tab_app_bar.dart';
 import '../../budgets/providers/budgets_provider.dart';
 import '../../budgets/screens/budgets_screen.dart';
+import '../../goals/providers/goals_provider.dart';
 import '../../goals/screens/goals_screen.dart';
 import '../../savings/screens/savings_plan_screen.dart';
 
@@ -60,6 +62,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     ref.listen(planSegmentProvider, (previous, next) {
       if (previous != null) _reverse = next.index < previous.index;
     });
+    // An empty Budgets or Goals list carries its own primary CTA, so the FAB
+    // steps aside rather than doubling it (one primary per view).
+    final hidden = ref.watch(pendingDeletesProvider);
+    final planEmpty = switch (segment) {
+      PlanSegment.budgets => ref.watch(budgetProgressProvider).valueOrNull?.every((b) => hidden.contains(b.id)) ?? false,
+      PlanSegment.goals => ref.watch(goalsProvider).valueOrNull?.every((g) => hidden.contains(g.id)) ?? false,
+      PlanSegment.savings => false,
+    };
     return Scaffold(
       appBar: TabAppBar(
         title: 'Plan',
@@ -107,7 +117,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ),
       ),
       // Folds to its icon while the segment's list scrolls down (M42).
-      floatingActionButton: Builder(
+      floatingActionButton: planEmpty
+          ? null
+          : Builder(
         builder: (context) => ShrinkingFab(
           controller: PrimaryScrollController.of(context),
           icon: Icons.add,

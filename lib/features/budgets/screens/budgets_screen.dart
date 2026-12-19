@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/progress_card.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../../shared/widgets/submit_button.dart';
 import '../../categories/models/user_category.dart';
 import '../../categories/providers/categories_provider.dart';
 import '../../categories/widgets/category_field.dart';
@@ -74,11 +75,17 @@ class BudgetsBody extends ConsumerWidget {
                   key: const ValueKey('empty'),
                   primary: true,
                   padding: padding,
-                  children: const [
+                  children: [
                     EmptyState(
                       icon: Icons.account_balance_wallet_outlined,
                       title: 'No budgets for this month.',
-                      hint: 'Tap "Add budget" below to set one up.',
+                      hint: 'Set a limit for a category, or one for the whole month.',
+                      // The Plan FAB steps aside while this list is empty, so this is the one primary.
+                      action: ElevatedButton(
+                        key: const Key('budgets-empty-add'),
+                        onPressed: () => showAddBudgetSheet(context),
+                        child: const Text('Add budget'),
+                      ),
                     ),
                   ],
                 );
@@ -396,7 +403,12 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
     final topLevelBudgetsAsync = ref.watch(budgetsForMonthProvider);
 
     return Padding(
-      padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        MediaQuery.of(context).viewInsets.bottom + AppSpace.sectionGap,
+      ),
       // Scrolls once the keyboard and the category field don't both fit.
       child: SingleChildScrollView(
         child: Column(
@@ -444,11 +456,8 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: busy ? null : _submit,
-            child: _submitting ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
-          ),
+          const SizedBox(height: AppSpace.sectionGap),
+          SubmitButton(label: 'Save', busy: busy, onPressed: _submit),
           if (isEdit) ...[
             const SizedBox(height: 12),
             TextButton(

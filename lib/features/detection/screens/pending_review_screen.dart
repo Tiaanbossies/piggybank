@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/mascot_moment.dart';
+import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/swipe_background.dart';
 import '../../accounts/models/account.dart';
 import '../../accounts/providers/accounts_provider.dart';
@@ -19,6 +20,7 @@ import '../../budgets/providers/budgets_provider.dart';
 import '../../portfolios/providers/portfolios_provider.dart';
 import '../../summaries/providers/summaries_provider.dart';
 import '../../transactions/providers/transactions_provider.dart' show commonCategories, recentTransactionsProvider, todaySpendProvider;
+import '../../transactions/widgets/transaction_sheet.dart';
 import '../data/detection_api.dart';
 import '../models/bank_display_name.dart';
 import '../models/detected_event.dart';
@@ -214,13 +216,16 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ],
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpace.s32),
-                      child: Text(
-                        'Nothing waiting for review. New suggestions from your allowlisted apps and '
-                        'connected Gmail account will show up here.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.tokens.muted),
+                    EmptyState(
+                      icon: Icons.fact_check_outlined,
+                      title: 'Nothing waiting for review.',
+                      hint: 'New suggestions from your allowlisted apps and connected Gmail account will show up here.',
+                      topPadding: AppSpace.s32,
+                      // Nothing else on this screen is primary, so this is the one.
+                      action: ElevatedButton(
+                        key: const Key('review-empty-add'),
+                        onPressed: () => showTransactionSheet(context),
+                        child: const Text('Add a transaction'),
                       ),
                     ),
                   ],
@@ -434,13 +439,13 @@ class _CategoryPill extends StatelessWidget {
     final t = context.tokens;
     return Container(
       key: const Key('review-category-pill'),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s4),
       decoration: BoxDecoration(color: t.primaryContainer, borderRadius: AppRadius.pillAll),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.sell_outlined, size: 16, color: t.onPrimaryContainer),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.s4),
           Flexible(
             child: Text(
               label,
