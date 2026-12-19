@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/press_scale.dart';
 import '../../../shared/widgets/bubble_border.dart';
@@ -410,19 +409,19 @@ class _StatCardReply extends StatelessWidget {
                   label.toUpperCase(),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(color: t.muted),
                 ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.s4),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'R ${match.namedGroup('amount')}',
-                    style: moneyTextStyle(context, fontSize: 20),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                   const SizedBox(width: AppSpace.s8),
                   Icon(isDown ? Icons.trending_down : Icons.trending_up, size: 16, color: t.muted),
                   Text(
                     ' ${match.namedGroup('pct')}%',
-                    style: TextStyle(color: t.muted, fontWeight: FontWeight.w700, fontSize: 12),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: t.muted, letterSpacing: 0),
                   ),
                 ],
               ),
@@ -462,7 +461,7 @@ class _ErrorBubble extends StatelessWidget {
               InkWell(
                 onTap: onRetry,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
                   child: Text(
                     'Retry',
                     style: TextStyle(
