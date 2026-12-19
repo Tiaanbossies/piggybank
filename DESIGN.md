@@ -224,6 +224,7 @@ OS reduced-motion setting**. Reusable pieces live in `lib/shared/motion/`.
   - **Welcoming:** on the empty Transactions, Goals and Savings screens, and on login, lock and onboarding.
   - A pop plays at most once a day per kind.
   - **Penny is never at rest on Home.** Only the sleeping and savings-target moments appear there.
+    - **Single exception (UX spec wins, 2026-12):** the sleeping Penny on the hero's "Quiet day so far" line is allowed. Nowhere else on Home may Penny rest.
   - **Never on over-budget, missed-target or error states.**
 - **2026-10 additions** (spec §1.7, §1.8, §5):
   - Springs for press, settle and pop. Pop is mascot-only, with overshoot capped at 6 %.

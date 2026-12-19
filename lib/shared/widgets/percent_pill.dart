@@ -16,7 +16,7 @@ class PercentPill extends StatelessWidget {
     final t = context.tokens;
     final (fg, bg) = danger ? (t.onDangerContainer, t.dangerContainer) : (t.onPrimaryContainer, t.primaryContainer);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s4),
       decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
       child: Text(
         '$pct%',

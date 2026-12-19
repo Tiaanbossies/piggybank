@@ -19,6 +19,7 @@ class EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     this.hint,
+    this.action,
     this.topPadding = 48,
     this.mascot = false,
     super.key,
@@ -27,6 +28,10 @@ class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? hint;
+
+  /// The one primary CTA that moves the user to their next step (spec §7).
+  /// Null leaves the state informational.
+  final Widget? action;
   final double topPadding;
 
   /// Penny welcoming, faded in, in place of the icon: for the lists a new
@@ -49,8 +54,26 @@ class EmptyState extends StatelessWidget {
             Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
             if (hint != null) ...[
               const SizedBox(height: 4),
-              Text(hint!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              LayoutBuilder(
+                builder: (context, c) {
+                  // Hints longer than two lines read better left-aligned (D10).
+                  final hintText = hint!;
+                  final style = Theme.of(context).textTheme.bodySmall!;
+                  final painter = TextPainter(
+                    text: TextSpan(text: hintText, style: style),
+                    textDirection: Directionality.of(context),
+                  )..layout(maxWidth: c.maxWidth.isFinite ? c.maxWidth : 320);
+                  final lines = painter.computeLineMetrics().length;
+                  painter.dispose();
+                  return Text(
+                    hintText,
+                    textAlign: lines > 2 ? TextAlign.start : TextAlign.center,
+                    style: style,
+                  );
+                },
+              ),
             ],
+            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),

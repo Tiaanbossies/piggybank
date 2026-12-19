@@ -19,6 +19,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.sunk,
     required this.ink,
     required this.muted,
+    required this.inkFaint,
     required this.outline,
     required this.primary,
     required this.onPrimary,
@@ -47,6 +48,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color sunk;
   final Color ink;
   final Color muted;
+
+  /// Tertiary text: timestamps, footnotes and other metadata that sits below
+  /// [muted]. Checked at 4.5:1 on both [surface] and [sunk] (contrast_test).
+  final Color inkFaint;
 
   /// Lines and UI boundaries only, never text.
   final Color outline;
@@ -84,6 +89,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     sunk: Color(0xFFEFEADF),
     ink: Color(0xFF1A1F1A),
     muted: Color(0xFF595E54),
+    inkFaint: Color(0xFF666B61),
     outline: Color(0xFF8C8A7C),
     primary: Color(0xFF1E5B3E),
     onPrimary: Color(0xFFFFFFFF),
@@ -110,6 +116,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     sunk: Color(0xFF0E110E),
     ink: Color(0xFFECEAE2),
     muted: Color(0xFFA7ACA2),
+    inkFaint: Color(0xFF8E9488),
     outline: Color(0xFF6E7469),
     primary: Color(0xFF8FCBA4),
     onPrimary: Color(0xFF0E2A1C),
@@ -137,6 +144,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? sunk,
     Color? ink,
     Color? muted,
+    Color? inkFaint,
     Color? outline,
     Color? primary,
     Color? onPrimary,
@@ -162,6 +170,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       sunk: sunk ?? this.sunk,
       ink: ink ?? this.ink,
       muted: muted ?? this.muted,
+      inkFaint: inkFaint ?? this.inkFaint,
       outline: outline ?? this.outline,
       primary: primary ?? this.primary,
       onPrimary: onPrimary ?? this.onPrimary,
@@ -194,6 +203,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       sunk: c(sunk, other.sunk),
       ink: c(ink, other.ink),
       muted: c(muted, other.muted),
+      inkFaint: c(inkFaint, other.inkFaint),
       outline: c(outline, other.outline),
       primary: c(primary, other.primary),
       onPrimary: c(onPrimary, other.onPrimary),
@@ -263,15 +273,17 @@ abstract final class AppRadius {
 /// Forest-tinted shadows in light mode; none in dark, where depth is tonal
 /// (spec §1.6).
 abstract final class AppShadows {
-  static const _forest = Color(0xFF1E5B3E);
+  /// The forest tint shadows are drawn in; also the ColorScheme's shadow.
+  static const tint = Color(0xFF1E5B3E);
 
   /// Cards and the hero.
   static List<BoxShadow> level1(Brightness b) => b == Brightness.dark
       ? const []
-      : [BoxShadow(color: _forest.withValues(alpha: 0.08), offset: const Offset(0, 4), blurRadius: 16)];
+      : [BoxShadow(color: tint.withValues(alpha: 0.08), offset: const Offset(0, 4), blurRadius: 16)];
 
-  /// The FAB, sheets and menus.
+  /// Sheets, menus and the floating CTA. The FAB itself draws Material
+  /// elevation (see app_theme.dart), which Flutter cannot give a custom shadow.
   static List<BoxShadow> level2(Brightness b) => b == Brightness.dark
       ? const []
-      : [BoxShadow(color: _forest.withValues(alpha: 0.12), offset: const Offset(0, 8), blurRadius: 24)];
+      : [BoxShadow(color: tint.withValues(alpha: 0.12), offset: const Offset(0, 8), blurRadius: 24)];
 }

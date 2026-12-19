@@ -56,7 +56,7 @@ abstract final class AppTheme {
       inverseSurface: t.ink,
       onInverseSurface: t.bg,
       inversePrimary: t.primaryContainer,
-      shadow: const Color(0xFF1E5B3E),
+      shadow: AppShadows.tint,
       scrim: t.ink,
     );
 
@@ -84,7 +84,8 @@ abstract final class AppTheme {
           headlineSmall: jakarta(body.headlineSmall, 24, 30, FontWeight.w800),
           titleLarge: jakarta(body.titleLarge, 20, 26, FontWeight.w700),
           titleMedium: jakarta(body.titleMedium, 16, 22, FontWeight.w700),
-          titleSmall: jakarta(body.titleSmall, 16, 22, FontWeight.w700),
+          // Row titles: one step lighter than section headers (D3, two weights).
+          titleSmall: jakarta(body.titleSmall, 16, 22, FontWeight.w600),
           bodyLarge: nunito(body.bodyLarge, 16, 24, FontWeight.w400),
           bodyMedium: nunito(body.bodyMedium, 14, 20, FontWeight.w400),
           bodySmall: nunito(body.bodySmall, 14, 20, FontWeight.w400),
@@ -293,7 +294,7 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: t.surfaceRaised,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.tileAll),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(999)),

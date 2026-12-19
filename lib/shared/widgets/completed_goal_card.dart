@@ -97,7 +97,7 @@ class _CompletedGoalCardState extends State<CompletedGoalCard> with SingleTicker
                   ),
                 ),
                 const SizedBox(height: AppSpace.s8),
-                Text(widget.footnote, style: text.bodySmall?.copyWith(color: t.muted, fontSize: 13)),
+                Text(widget.footnote, style: text.bodySmall?.copyWith(color: t.muted)),
               ],
             ),
           ),
