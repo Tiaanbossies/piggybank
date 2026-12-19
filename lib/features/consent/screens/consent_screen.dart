@@ -141,19 +141,16 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
   }
 
   Widget _buildBody(BuildContext context) {
+    // Left-aligned like the other states: API error copy can run to several
+    // lines, and centred multi-line prose reads badly (Refactoring UI ch.4).
     if (_error != null && _alreadyAccepted.isEmpty && _checked.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
-        ),
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text(_error!),
+          const SizedBox(height: 16),
+          ElevatedButton(onPressed: _load, child: const Text('Retry')),
+        ],
       );
     }
 
@@ -161,18 +158,14 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Center(child: IconChip(icon: Icons.check_circle_outline, size: 56)),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: IconChip(icon: Icons.check_circle_outline, size: 56),
+          ),
           const SizedBox(height: 16),
-          Text(
-            "You're up to date",
-            style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
+          Text("You're up to date", style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          const Text(
-            "You've accepted the current Privacy Policy and Terms of Service.",
-            textAlign: TextAlign.center,
-          ),
+          const Text("You've accepted the current Privacy Policy and Terms of Service."),
           const SizedBox(height: 24),
           GroupCard(
             children: [
