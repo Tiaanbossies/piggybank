@@ -113,7 +113,7 @@ class _ProgressCardState extends State<ProgressCard> {
                     child: Text(
                       widget.footnote,
                       key: ValueKey(widget.footnote),
-                      style: text.bodySmall?.copyWith(color: toward(t.muted), fontSize: 13),
+                      style: text.bodySmall?.copyWith(color: toward(t.muted)),
                     ),
                   ),
                 ],

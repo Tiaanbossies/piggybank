@@ -107,7 +107,7 @@ class _GroupRowState extends State<GroupRow> {
                           const SizedBox(height: 2),
                           Text(
                             widget.subtitle!,
-                            style: text.bodySmall?.copyWith(color: t.muted, fontSize: 13),
+                            style: text.bodySmall?.copyWith(color: t.muted),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

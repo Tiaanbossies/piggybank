@@ -17,6 +17,19 @@ void main() {
     expect(AppTokens.light.lerp(AppTokens.dark, 1).chartSeries, AppTokens.dark.chartSeries);
   });
 
+  test('tertiary text recedes: ink > muted > inkFaint on surface, in both themes', () {
+    double cr(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+    }
+
+    for (final t in [AppTokens.light, AppTokens.dark]) {
+      expect(cr(t.ink, t.surface), greaterThan(cr(t.muted, t.surface)));
+      expect(cr(t.muted, t.surface), greaterThan(cr(t.inkFaint, t.surface)));
+    }
+  });
+
   test('every family has a tile and an icon colour; the chart has 5 distinct series', () {
     for (final t in [AppTokens.light, AppTokens.dark]) {
       expect(t.tiles, hasLength(CategoryFamily.values.length));

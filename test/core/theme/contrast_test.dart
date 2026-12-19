@@ -28,6 +28,8 @@ List<(String, Color, Color, double)> pairs(AppTokens t, {required bool dark}) =>
       ('muted on bg', t.muted, t.bg, _text),
       ('muted on surface', t.muted, t.surface, _text),
       ('muted on sunk', t.muted, t.sunk, _text),
+      ('inkFaint on surface', t.inkFaint, t.surface, _text),
+      ('inkFaint on sunk', t.inkFaint, t.sunk, _text),
       ('onPrimary on primary', t.onPrimary, t.primary, _text),
       ('primary on surface', t.primary, t.surface, _text),
       ('primary on bg', t.primary, t.bg, _text),
