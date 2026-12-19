@@ -447,7 +447,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Preview',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Card(
@@ -462,13 +462,13 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                       columns: [
                         for (final header in _csvPreviewRows!.first)
                           DataColumn(
-                              label: Text(header, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                              label: Text(header, style: captionStyle(context, weight: FontWeight.w700))),
                       ],
                       rows: [
                         for (final row in _csvPreviewRows!.skip(1))
                           DataRow(cells: [
                             for (var i = 0; i < _csvPreviewRows!.first.length; i++)
-                              DataCell(Text(i < row.length ? row[i] : '', style: const TextStyle(fontSize: 11))),
+                              DataCell(Text(i < row.length ? row[i] : '', style: captionStyle(context))),
                           ]),
                       ],
                     ),
@@ -579,9 +579,9 @@ class _CsvStepIndicator extends StatelessWidget {
               child: Text(
                 '${i + 1}  ${_labels[i]}',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                style: captionStyle(
+                  context,
+                  weight: FontWeight.w700,
                   color: i <= step ? colorScheme.onPrimary : semantic?.textMuted,
                 ),
               ),
@@ -651,9 +651,9 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
               const SizedBox(height: 8),
               Text(
                 'Bank balance (last row)',
-                style: TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted, fontSize: 12),
+                style: captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted),
               ),
-              Text(formatZAR(job.importedBalance), style: moneyTextStyle(context, fontSize: 24)),
+              Text(formatZAR(job.importedBalance), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ],
         ),
@@ -666,8 +666,7 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
 /// (see `backend/app/imports/router.py`). Falls back to the raw string if it
 /// doesn't decode as expected, rather than crashing the result screen.
 List<Widget> _buildRowErrors(BuildContext context, String errorMessage) {
-  final mutedStyle =
-      TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted, fontSize: 12);
+  final mutedStyle = captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted);
   List<String> lines;
   try {
     final decoded = jsonDecode(errorMessage) as List<dynamic>;
@@ -683,7 +682,7 @@ List<Widget> _buildRowErrors(BuildContext context, String errorMessage) {
     const SizedBox(height: 4),
     ...lines.map((line) => Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: Text(line, style: const TextStyle(fontSize: 13)),
+          child: Text(line, style: Theme.of(context).textTheme.bodyMedium),
         )),
   ];
 }

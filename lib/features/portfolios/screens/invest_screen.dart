@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/tab_app_bar.dart';
 import '../asset_class_style.dart';
@@ -219,7 +220,7 @@ class _OverviewSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(formatZAR(holding.value), style: moneyTextStyle(context, fontSize: 14)),
+                          MoneyText(holding.value, size: MoneySize.dense),
                           Text(
                             signedPl(holding.unrealizedPl),
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -254,7 +255,7 @@ class _StatColumn extends StatelessWidget {
       children: [
         Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.muted)),
         const SizedBox(height: AppSpace.s4),
-        Text(value, style: moneyTextStyle(context, fontSize: 15, color: color)),
+        Text(value, style: moneyRowStyle(context, color: color)),
       ],
     );
   }

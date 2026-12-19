@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/tick_icon_button.dart';
 import '../data/account_api.dart';
@@ -72,14 +73,14 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const AppSkeleton(
+              return AppSkeleton(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: Text(
                       '{\n  "placeholder": "export",\n  "accounts": [ "placeholder" ],\n  "transactions": [ "placeholder" ]\n}',
-                      style: TextStyle(fontFamily: 'monospace', fontSize: 12),
+                      style: captionStyle(context)?.copyWith(fontFamily: 'monospace'),
                     ),
                   ),
                 ),
@@ -104,7 +105,7 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 _json ?? '',
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: captionStyle(context)?.copyWith(fontFamily: 'monospace'),
               ),
             );
           },

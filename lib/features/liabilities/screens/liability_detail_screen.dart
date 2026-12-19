@@ -128,15 +128,15 @@ class _Header extends StatelessWidget {
       children: [
         Text(
           liabilityTypeLabels[liability.liabilityType] ?? '',
-          style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
         ),
         const SizedBox(height: 4),
-        Text(formatZAR(liability.outstandingAmount), style: moneyTextStyle(context, fontSize: 28)),
+        Text(formatZAR(liability.outstandingAmount), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         if (liability.isAmortising) ...[
           const SizedBox(height: 4),
           Text(
             'Goes down with each instalment by itself. Update it from a statement if it drifts.',
-            style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
           ),
         ],
       ],
@@ -293,9 +293,9 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
+          Text(label, style: captionStyle(context, color: semantic?.textMuted)),
           const SizedBox(height: 4),
-          Text(value, style: moneyTextStyle(context, fontSize: 15)),
+          Text(value, style: moneyRowStyle(context)),
         ],
       ),
     );

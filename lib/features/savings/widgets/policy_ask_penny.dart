@@ -84,7 +84,7 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
   @override
   Widget build(BuildContext context) {
     final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final muted = TextStyle(fontSize: 12, color: semantic?.textMuted);
+    final muted = captionStyle(context, color: semantic?.textMuted);
     final result = _result;
     return Column(
       key: const Key('ask-penny'),
@@ -103,7 +103,7 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
           _ResearchBody(result: result, onOpen: _open),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: TextStyle(fontSize: 13, color: semantic?.danger)),
+          Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.danger)),
         ],
         const SizedBox(height: 12),
         if (_asking)
@@ -125,7 +125,7 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
             label: Text(result == null && _error == null ? 'Ask Penny about this premium' : 'Ask again'),
           ),
         const SizedBox(height: 12),
-        Text(researchFootnote, style: muted.copyWith(fontStyle: FontStyle.italic)),
+        Text(researchFootnote, style: muted?.copyWith(fontStyle: FontStyle.italic)),
       ],
     );
   }
@@ -139,7 +139,7 @@ class _ResearchBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final muted = TextStyle(fontSize: 12, color: semantic?.textMuted);
+    final muted = captionStyle(context, color: semantic?.textMuted);
     if (!result.hasReply) {
       final until = result.pausedUntil;
       return Text(
@@ -152,7 +152,7 @@ class _ResearchBody extends StatelessWidget {
           _ => "Penny can't search right now. Try again later; the facts above still stand.",
         },
         key: const Key('research-status'),
-        style: TextStyle(fontSize: 13, color: semantic?.textMuted),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
       );
     }
     return Column(

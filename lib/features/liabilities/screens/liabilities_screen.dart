@@ -136,7 +136,7 @@ class _LiabilityRow extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           liabilityTypeLabels[liability.liabilityType]!,
-                          style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -147,7 +147,7 @@ class _LiabilityRow extends StatelessWidget {
                 const SizedBox(width: 12),
                 Text(
                   formatZAR(liability.outstandingAmount),
-                  style: moneyTextStyle(context, fontSize: 15, color: context.tokens.ink),
+                  style: moneyRowStyle(context, color: context.tokens.ink),
                 ),
               ],
             ),

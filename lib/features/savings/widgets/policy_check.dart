@@ -166,7 +166,7 @@ class PolicyCheckCard extends ConsumerWidget {
                               Icon(Icons.info_outline, size: 16, color: semantic?.textMuted),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(hint, style: TextStyle(fontSize: 12, color: semantic?.textMuted)),
+                                child: Text(hint, style: captionStyle(context, color: semantic?.textMuted)),
                               ),
                             ],
                           ),
@@ -175,7 +175,7 @@ class PolicyCheckCard extends ConsumerWidget {
                     const SizedBox(height: 8),
                     Text(
                       'Facts from your own figures, not advice. What to do about them is your call.',
-                      style: TextStyle(fontSize: 12, color: semantic?.textMuted, fontStyle: FontStyle.italic),
+                      style: captionStyle(context, color: semantic?.textMuted)?.copyWith(fontStyle: FontStyle.italic),
                     ),
                     const Divider(height: 32),
                     PolicyAskPenny(policyId: policyId),
@@ -212,7 +212,7 @@ class _FactRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Text(fact.note, style: TextStyle(fontSize: 12, color: semantic?.textMuted)),
+          Text(fact.note, style: captionStyle(context, color: semantic?.textMuted)),
         ],
       ),
     );

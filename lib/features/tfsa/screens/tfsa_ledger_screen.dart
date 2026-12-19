@@ -140,7 +140,7 @@ class _SummarySection extends ConsumerWidget {
               Text(
                 '${summary.yearsToLifetimeLimit} year${summary.yearsToLifetimeLimit == 1 ? '' : 's'} to lifetime limit '
                 'at the current annual limit.',
-                style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
               ),
             ],
           ],
@@ -161,9 +161,9 @@ class _StatColumn extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
+        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
         const SizedBox(height: 4),
-        Text(value, style: moneyTextStyle(context, fontSize: 15)),
+        Text(value, style: moneyRowStyle(context)),
       ],
     );
   }

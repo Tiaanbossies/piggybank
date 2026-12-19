@@ -109,12 +109,11 @@ class _TierBadge extends StatelessWidget {
       ),
       child: Text(
         isPro ? 'PRO' : 'FREE',
-        style: TextStyle(
+        style: captionStyle(
+          context,
           color: isPro ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
+          weight: FontWeight.w700,
+        )?.copyWith(letterSpacing: 0.4),
       ),
     );
   }

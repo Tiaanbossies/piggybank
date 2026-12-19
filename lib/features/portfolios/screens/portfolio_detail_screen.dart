@@ -14,6 +14,7 @@ import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../ra/screens/ra_ledger_screen.dart';
 import '../../tfsa/screens/tfsa_ledger_screen.dart';
 import '../asset_class_style.dart';
@@ -103,7 +104,7 @@ class PortfolioDetailScreen extends ConsumerWidget {
                         ),
                         child: Text(
                           portfolio.currency,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          style: captionStyle(context, weight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -207,7 +208,7 @@ class _HoldingRow extends StatelessWidget {
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: semantic?.accentChipBg, borderRadius: BorderRadius.circular(999)),
-                child: const Text('Closed', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                child: Text('Closed', style: captionStyle(context, weight: FontWeight.w600)),
               )
             : Row(
                 mainAxisSize: MainAxisSize.min,
@@ -218,7 +219,7 @@ class _HoldingRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(formatZAR(holding.marketValue), style: moneyTextStyle(context, fontSize: 14)),
+                      MoneyText(holding.marketValue, size: MoneySize.dense),
                       _DayChange(ticker: holding.ticker),
                     ],
                   ),
@@ -373,7 +374,7 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
     }
 
     final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600);
+    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -398,8 +399,8 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
               const DataCell(Text('Total', style: TextStyle(fontWeight: FontWeight.w700))),
               const DataCell(Text('')),
               const DataCell(Text('')),
-              DataCell(Text(formatZAR(totalAnnual), style: moneyTextStyle(context, fontSize: 14))),
-              DataCell(Text(formatZAR(totalMonthly), style: moneyTextStyle(context, fontSize: 14))),
+              DataCell(MoneyText(totalAnnual, size: MoneySize.dense)),
+              DataCell(MoneyText(totalMonthly, size: MoneySize.dense)),
             ]),
           ],
         ),
