@@ -33,6 +33,7 @@ class GroupRow extends StatefulWidget {
   const GroupRow({
     required this.title,
     this.subtitle,
+    this.subtitleMaxLines = 1,
     this.leadingIcon,
     this.leadingDanger = false,
     this.muted = false,
@@ -44,6 +45,10 @@ class GroupRow extends StatefulWidget {
 
   final String title;
   final String? subtitle;
+
+  /// Subtitle line cap. Defaults to one line with an ellipsis; rows whose
+  /// copy carries a second sentence (e.g. Settings > Notifications) pass 2.
+  final int subtitleMaxLines;
   final IconData? leadingIcon;
   final bool leadingDanger;
   final bool muted;
@@ -108,7 +113,7 @@ class _GroupRowState extends State<GroupRow> {
                           Text(
                             widget.subtitle!,
                             style: text.bodySmall?.copyWith(color: t.muted),
-                            maxLines: 1,
+                            maxLines: widget.subtitleMaxLines,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
