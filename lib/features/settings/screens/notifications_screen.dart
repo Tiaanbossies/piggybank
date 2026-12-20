@@ -87,8 +87,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           GroupRow(
                             title: row.title,
                             subtitle: row.subtitle,
-                            // Budget and goal copy has a second sentence; one line cut it off.
-                            subtitleMaxLines: 2,
+                            // Budget and goal copy has a second sentence; any cap cut it mid-sentence.
+                            subtitleMaxLines: null,
                             trailing: AppSwitch(
                               value: _valueFor(row.key),
                               onChanged: _busy ? null : (v) => _toggle(row.key, v),

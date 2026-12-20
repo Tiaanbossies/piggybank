@@ -97,6 +97,9 @@ flutter:
     # Penny's four poses as transparent cutouts (visual spec §2). The
     # assets/mascot_*.jpg files they were cut from stay in the repo, unbundled.
     - assets/penny/
+    # Plus Jakarta Sans and Nunito Sans weights the theme uses, bundled so
+    # google_fonts never fetches at runtime (main.dart turns that off).
+    - assets/google_fonts/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

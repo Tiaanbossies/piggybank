@@ -99,6 +99,19 @@ void main() {
     expect(find.byKey(const Key('review-all-caught-up')), findsNothing);
   });
 
+  testWidgets('the card shows Type and Date as words, not raw keys', (tester) async {
+    when(() => mockApi.listPending()).thenAnswer((_) async => [_pendingTransaction()]);
+
+    await pumpApp(tester, const PendingReviewScreen(), overrides: overrides());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Type:'), findsOneWidget);
+    expect(find.text('Transaction'), findsOneWidget);
+    expect(find.text('15 Sep 2026'), findsOneWidget);
+    expect(find.textContaining('Kind'), findsNothing);
+    expect(find.text('2026-09-15'), findsNothing);
+  });
+
   testWidgets('populated state renders the extracted fields for a pending transaction', (tester) async {
     when(() => mockApi.listPending()).thenAnswer((_) async => [_pendingTransaction()]);
 

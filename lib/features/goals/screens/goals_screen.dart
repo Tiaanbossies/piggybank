@@ -119,7 +119,8 @@ class _GoalRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final targetDate = goal.targetDate;
     final footnote = '${formatZAR(goal.currentAmount)} saved / ${formatZAR(goal.targetAmount)} goal'
-        '${targetDate == null ? '' : ' / by ${_formatDate(targetDate)}'}';
+        // The no-break space keeps "by" on the same line as its date.
+        '${targetDate == null ? '' : ' / by\u00A0${_formatDate(targetDate)}'}';
     void edit() => showEditGoalSheet(context, goal);
     final child = goal.status == GoalStatus.completed
         ? CompletedGoalCard(

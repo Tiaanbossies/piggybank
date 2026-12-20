@@ -31,7 +31,7 @@ import '../widgets/signed_amount.dart';
 import '../widgets/transaction_sheet.dart';
 
 /// The Transactions tab's overflow menu items.
-enum _TransactionsMenu { expenses, categories, import, importHistory }
+enum _TransactionsMenu { insights, expenses, categories, import, importHistory }
 
 /// Grouped-list-cells pattern per DESIGN.md § Transactions: rows grouped by
 /// date (newest first), tapping a row opens an edit sheet reusing the same
@@ -72,18 +72,22 @@ class TransactionsScreen extends ConsumerWidget {
               tooltip: reviewCount == 1 ? 'Review 1 detected transaction' : 'Review $reviewCount detected transactions',
               onPressed: () => openPendingReview(context),
             ),
-          IconButton(
-            key: const Key('transactions-insights'),
-            icon: const Icon(Icons.insights_outlined),
-            tooltip: 'Insights',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrendsScreen())),
-          ),
+          // With the badge showing, Insights moves into the overflow menu: four
+          // app-bar slots left "Transactions" truncated to "Transact…" at 360 dp.
+          if (reviewCount == 0)
+            IconButton(
+              key: const Key('transactions-insights'),
+              icon: const Icon(Icons.insights_outlined),
+              tooltip: 'Insights',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrendsScreen())),
+            ),
           PopupMenuButton<_TransactionsMenu>(
             key: const Key('transactions-overflow'),
             tooltip: 'More',
             onSelected: (item) => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => switch (item) {
+                  _TransactionsMenu.insights => const TrendsScreen(),
                   _TransactionsMenu.expenses => const ExpensesSummaryScreen(),
                   _TransactionsMenu.categories => const ManageCategoriesScreen(),
                   _TransactionsMenu.import => const ImportsScreen(),
@@ -91,11 +95,12 @@ class TransactionsScreen extends ConsumerWidget {
                 },
               ),
             ),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: _TransactionsMenu.expenses, child: Text('Expenses summary')),
-              PopupMenuItem(value: _TransactionsMenu.categories, child: Text('Manage categories')),
-              PopupMenuItem(value: _TransactionsMenu.import, child: Text('Import CSV / Scan receipt')),
-              PopupMenuItem(value: _TransactionsMenu.importHistory, child: Text('Import history')),
+            itemBuilder: (_) => [
+              if (reviewCount > 0) const PopupMenuItem(value: _TransactionsMenu.insights, child: Text('Insights')),
+              const PopupMenuItem(value: _TransactionsMenu.expenses, child: Text('Expenses summary')),
+              const PopupMenuItem(value: _TransactionsMenu.categories, child: Text('Manage categories')),
+              const PopupMenuItem(value: _TransactionsMenu.import, child: Text('Import CSV / Scan receipt')),
+              const PopupMenuItem(value: _TransactionsMenu.importHistory, child: Text('Import history')),
             ],
           ),
         ],

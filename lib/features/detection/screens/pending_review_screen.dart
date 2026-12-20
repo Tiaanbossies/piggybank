@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -381,8 +382,8 @@ class _EventCard extends ConsumerWidget {
                   spacing: AppSpace.s16,
                   runSpacing: AppSpace.s4,
                   children: [
-                    _Field('Kind', event.eventKind ?? '—'),
-                    if (extracted['date'] != null) _Field('Date', extracted['date'].toString()),
+                    _Field('Type', _kindLabel(event.eventKind)),
+                    if (extracted['date'] != null) _Field('Date', _dateLabel(extracted['date'].toString())),
                     if (extracted['ticker'] != null) _Field('Ticker', extracted['ticker'].toString()),
                     if (extracted['description'] != null) _Field('Description', extracted['description'].toString()),
                   ],
@@ -456,6 +457,16 @@ class _CategoryPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "transaction" reads as "Transaction"; the backend's kind words are lower-case.
+String _kindLabel(String? kind) => (kind == null || kind.isEmpty) ? '—' : kind[0].toUpperCase() + kind.substring(1);
+
+/// "2026-12-18" reads as "18 Dec 2026" (or "Today" / "Yesterday"); anything
+/// that does not parse is shown as the backend sent it.
+String _dateLabel(String raw) {
+  final parsed = DateTime.tryParse(raw);
+  return parsed == null ? raw : dayLabel(parsed);
 }
 
 class _Field extends StatelessWidget {
