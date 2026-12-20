@@ -1,5 +1,15 @@
 # Piggybank — Mobile Design Direction
 
+## Brand Constitution (locked for Ledger Pocket 2.0)
+
+Every screen, token and line of copy is checked against these five rules.
+
+- **Visual:** editorial print and matte ceramic. About 90 % warm neutrals (paper, stone, warm charcoal). Money is tabular and right-aligned in rands. Deep forest is the one anchor colour. Penny is organic and matte, never a glossy toy.
+- **Forbidden visuals:** rainbow chart dashboards, corporate blue, toy gloss (specular plastic, bevels), and scolding badges (a red count, or a red pill for a routine state).
+- **Voice:** plain, calm, zero jargon. Banned: "financial freedom", "hustle", "unlock", ledger jargon (ledger, reconcile, extraction) and scolding copy. "Spend" appears only in plain phrases such as "left to spend".
+- **Penny's Rule:** Penny speaks in 18 words or fewer, and in three sentences at most.
+- **Behavioural refusal:** no streak counters, daily check-in chains, or guilt-driven return nudges, in the UI or in notification copy.
+
 Phase 0 deliverable for the Flutter migration (see the approved migration plan at
 `C:\Users\tiaan\.claude\plans\run-the-full-prompt-eager-nebula.md`). Originally a
 **written spec, not generated mockups** — that changed on 2026-08-16 (see below).
@@ -94,17 +104,18 @@ than inverted (2026-10 visual rework).
 
 ## Colour
 
-"Ledger Pocket" (2026-10). Every value is measured, with 0 failures against WCAG AA; see
-`docs/visual-rework/04-visual-spec.md` §1 for the full table, including category tiles and
-chart series.
+"Ledger Pocket 2.0" (2026-12). Every text and UI pair is checked against WCAG AA by
+`test/core/theme/contrast_test.dart`, and the chart and tile palettes are checked for
+colour-vision separation (normal, deuteranopia, protanopia, tritanopia). See
+`docs/visual-rework/04-visual-spec.md` §1 for the original table.
 
 | Role | Light | Dark |
 |---|---|---|
-| Background (paper) | `#F7F4EC` | `#121512` |
-| Surface (cards, sheets) | `#FFFDF8` | `#1A1E1A` (raised `#222722`) |
-| Sunk (inputs, tracks) | `#EFEADF` | `#0E110E` |
-| Text: ink / muted | `#1A1F1A` / `#595E54` | `#ECEAE2` / `#A7ACA2` |
-| Outline (lines only) | `#8C8A7C` | `#6E7469` |
+| Background (paper / matte charcoal) | `#F7F4EC` | `#141311` |
+| Surface (cards, sheets) | `#FFFDF8` | `#1F1D1A` (raised `#2A2723`; AppCard sits on raised, 1.25:1 off bg) |
+| Sunk (inputs, tracks) | `#EFEADF` | `#0F0E0C` |
+| Text: ink / muted / faint | `#1F1C18` / `#5C574F` / `#6B655C` | `#EFECE4` / `#ACA79D` / `#958F84` |
+| Outline (lines and UI boundaries only) | `#857E72` | `#7A7568` |
 | Primary (CTA, active nav, links, progress) | `#1E5B3E`, white text | `#8FCBA4`, **dark** text `#0E2A1C` |
 | Primary container (chips, pills, banners, avatar) | `#DCEBDD` / `#123A27` | `#24402F` / `#C6E6CF` |
 | **Hero panel** | **light** `#DCEBDD`, figure `#123A27`, secondary `#3D6150` | tonal `#1F3A2A`, figure `#ECEAE2`, secondary `#A9C9B4` |
@@ -114,6 +125,15 @@ chart series.
 Primary is used for actions and progress, never as a large fill. The hero is the one
 tinted panel per screen. Danger is reserved for over-budget states and destructive
 actions. Ordinary spending renders in ink, and a budget at 84 % is not red.
+
+- **Count badges** (the notification bell, the review count) use `primary` on `onPrimary`
+  through `badgeTheme`, not Material's error red.
+- **Interaction states** are ink state layers, applied by the theme to buttons, icon
+  buttons, chips and list tiles: hover 4 % light / 6 % dark; pressed or focused 10 % /
+  12 %. `AppCard` ripples in primary at 8 %.
+- **Chart and category palette (dark):** slot 3 is mineral teal `#6CA6B0` (tile
+  `#1C3136`), not sage. Sage sat within ΔE 0.021 of forest under deuteranopia, and teal
+  holds ΔE 0.044 or more across the chart's worst pair. Light slots are unchanged.
 
 ## Typography
 
@@ -126,7 +146,7 @@ actions. Ordinary spending renders in ink, and a budget at 84 % is not red.
   - display 40/44/800, hero only
   - headline 28/34/800
   - title 20/26/700
-  - titleSmall 16/22/700
+  - titleSmall 16/22/600 (row titles: one step lighter than titleMedium)
   - body 16/24/400
   - bodySmall 14/20/400
   - label 14/20/600
@@ -147,7 +167,7 @@ actions. Ordinary spending renders in ink, and a budget at 84 % is not red.
   - Level 2: `0 8 24` at 12 %, for the FAB, sheets and menus.
 - **Elevation, dark:** no shadows. Depth comes from tonal steps: `surface`, then `surfaceRaised`.
 - **One card per group, not per row** (2026-10; reverses 2026-08). Rows inside a group are separated by space, so Home and lists stop reading as a stack of identical boxes.
-- **FAB:** scrollables under it get 88 dp of bottom padding.
+- **FAB:** scrollables under it get 96 dp of bottom padding (`AppSpace.fabInset`).
 
 ## Iconography
 
@@ -295,9 +315,8 @@ only for now, matching the mockup; wiring it to the existing-but-unused filter p
 a separate, already-tracked gap, not part of this visual pass) then rows in group cards, grouped by
 date (day headers as muted small-caps labels), each row: merchant-icon chip + merchant/
 description, category as muted subtext, amount trailing (success/danger-tinted by
-direction — income green, expense red — matching the Dashboard's recent-transactions
-preview; superseded 2026-09-01, the mockup's plain-ink rendering was the outlier, not the
-intended convention).
+direction: income in positive green with "+", expenses in ink with "−", as in
+`signed_amount.dart`. Expense red was retired on 2026-09-01 and is not the convention.
 Tapping a row opens the existing detail/edit bottom sheet, restyled to the new field
 theme, fields unchanged. Reimbursement-linking and transfer-pair badges (small pill tags)
 sit just below the amount row on both list and detail views, unchanged from the

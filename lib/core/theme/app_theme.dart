@@ -42,6 +42,17 @@ abstract final class AppTheme {
     final isDark = brightness == Brightness.dark;
     final t = isDark ? AppTokens.dark : AppTokens.light;
 
+    // Ink state layers (spec §1.4): hover 4 % light / 6 % dark, pressed or
+    // focused 10 % / 12 %. Every interactive widget reads these, so none falls
+    // back to Material's default tints.
+    final hover = t.ink.withValues(alpha: isDark ? 0.06 : 0.04);
+    final pressed = t.ink.withValues(alpha: isDark ? 0.12 : 0.10);
+    final layer = WidgetStateProperty.resolveWith<Color?>((s) {
+      if (s.contains(WidgetState.pressed) || s.contains(WidgetState.focused)) return pressed;
+      if (s.contains(WidgetState.hovered)) return hover;
+      return null;
+    });
+
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: t.primary,
@@ -121,6 +132,13 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: t.bg,
       canvasColor: t.bg,
+      hoverColor: hover,
+      focusColor: pressed,
+      highlightColor: pressed,
+      splashColor: pressed,
+      // Count badges (notification bell, review count) were Material's error
+      // red. They now use the forest anchor, so a count reads as information.
+      badgeTheme: BadgeThemeData(backgroundColor: t.primary, textColor: t.onPrimary),
       textTheme: textTheme,
       extensions: [
         t,
@@ -176,7 +194,7 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -187,7 +205,7 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -197,11 +215,16 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: t.primary, shape: pill, textStyle: textTheme.labelLarge),
+        style: TextButton.styleFrom(
+          foregroundColor: t.primary,
+          shape: pill,
+          textStyle: textTheme.labelLarge,
+        ).copyWith(overlayColor: layer),
       ),
+      iconButtonTheme: IconButtonThemeData(style: ButtonStyle(overlayColor: layer)),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: t.primary,
         foregroundColor: t.onPrimary,
