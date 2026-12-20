@@ -123,7 +123,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   const SizedBox(height: AppSpace.s20),
                   SubmitButton(
                     key: const Key('unlock-submit'),
-                    label: 'Unlock',
+                    label: 'Open Piggybank',
                     busy: _pinSubmitting,
                     onPressed: _submitPin,
                   ),
@@ -136,7 +136,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   else
                     Semantics(
                       button: true,
-                      label: 'Unlock with biometrics',
+                      label: 'Sign in with biometrics',
                       child: GestureDetector(
                         onTap: _attemptBiometric,
                         child: const IconChip(icon: Icons.fingerprint, size: 72),
@@ -144,7 +144,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     ),
                   const SizedBox(height: AppSpace.s12),
                   Text(
-                    'Tap to unlock with biometrics',
+                    'Tap to open with biometrics',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: t.muted),
                   ),
                 ],

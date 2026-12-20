@@ -29,7 +29,7 @@ class TfsaLedgerScreen extends ConsumerWidget {
     final contributionsAsync = ref.watch(tfsaContributionsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('TFSA contribution ledger')),
+      appBar: AppBar(title: const Text('TFSA contributions')),
       body: SafeArea(
         child: AppRefresh(
           onRefresh: () async {

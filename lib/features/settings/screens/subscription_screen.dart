@@ -74,7 +74,7 @@ class SubscriptionScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Text('What Pro unlocks', style: Theme.of(context).textTheme.labelMedium),
+                      Text('Included in Pro', style: Theme.of(context).textTheme.labelMedium),
                       const SizedBox(height: 8),
                       _FeatureComparisonCard(isPro: sub.hasProAccess),
                     ],

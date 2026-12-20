@@ -211,7 +211,7 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'All caught up',
+                        'All caught up for now.',
                         key: const Key('review-all-caught-up'),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge,
@@ -374,7 +374,7 @@ class _EventCard extends ConsumerWidget {
               const SizedBox(height: AppSpace.s8),
               if (isSkippedInvalid)
                 Text(
-                  event.errorReason ?? 'Could not extract a financial event from this item.',
+                  event.errorReason ?? 'Could not read a transaction from this item.',
                   style: text.bodySmall?.copyWith(color: t.muted),
                 )
               else if (extracted != null)
@@ -571,7 +571,7 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
     final kind = widget.event.eventKind;
     if (kind == 'transaction') {
       if (_categoryController.text.trim().isEmpty) {
-        setState(() => _error = 'Choose a category — the extraction never proposes one.');
+        setState(() => _error = 'Choose a category — the reading never proposes one.');
         return;
       }
       Navigator.of(context).pop(_ConfirmResult(
