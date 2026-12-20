@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -14,7 +15,9 @@ import 'package:piggybank/features/transactions/providers/transactions_provider.
 import 'package:piggybank/features/transactions/screens/transactions_screen.dart';
 import 'package:piggybank/shared/widgets/app_skeleton.dart';
 import 'package:piggybank/shared/widgets/mascot_moment.dart';
+import 'package:piggybank/shared/widgets/tab_app_bar.dart';
 
+import '../../../goldens/screenshot_harness.dart';
 import '../../../test_helpers/mocktail_setup.dart';
 import '../../../test_helpers/pump_app.dart';
 
@@ -349,6 +352,32 @@ void main() {
       await tester.tap(find.byKey(const Key('transactions-filter')));
       await tester.pumpAndSettle();
       expect(find.text('Clear all filters'), findsOneWidget);
+    });
+
+    testWidgets('the full title renders untruncated at 360 dp with the review badge showing', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Real font metrics: the default test font is too wide to tell truncation apart.
+      await tester.runAsync(loadRealFonts);
+      await pumpTab(tester, pending: 3);
+      expect(find.byKey(const Key('transactions-review')), findsOneWidget);
+
+      final title = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(TabAppBar), matching: find.text('Transactions')),
+      );
+      final natural = TextPainter(
+        text: TextSpan(text: 'Transactions', style: title.text.style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      // A truncated title is laid out at the width it was given, which is narrower than its text.
+      expect(title.size.width, closeTo(natural.width, 0.5), reason: 'the title was truncated');
+    });
+
+    testWidgets('the list pads its last row clear of the FAB', (tester) async {
+      await pumpTab(tester);
+      final list = tester.widget<ListView>(find.byKey(const Key('transactions-list')));
+      expect((list.padding! as EdgeInsets).bottom, AppSpace.fabInset);
     });
   });
 

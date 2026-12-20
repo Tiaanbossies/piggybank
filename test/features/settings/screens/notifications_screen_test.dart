@@ -157,5 +157,18 @@ void main() {
       });
       expect(tester.widgetList<Switch>(find.byType(Switch)).elementAt(1).value, isFalse);
     });
+
+    testWidgets('subtitles carry no line cap, so the copy is never cut mid-sentence', (tester) async {
+      await tester.pumpWidget(buildScreen(adapter: _FakeAdapter([])));
+      await tester.pumpAndSettle();
+
+      for (final subtitle in [
+        'When a budget reaches 80% or goes over. The alert appears in your Home inbox',
+        'At 25%, 50%, 75% and when a goal is reached. The alert appears in your Home inbox',
+      ]) {
+        // A capped subtitle is what clipped these at 360 dp; null lets them wrap whole.
+        expect(tester.widget<Text>(find.text(subtitle)).maxLines, isNull, reason: '"$subtitle" is capped');
+      }
+    });
   });
 }

@@ -46,9 +46,10 @@ class GroupRow extends StatefulWidget {
   final String title;
   final String? subtitle;
 
-  /// Subtitle line cap. Defaults to one line with an ellipsis; rows whose
-  /// copy carries a second sentence (e.g. Settings > Notifications) pass 2.
-  final int subtitleMaxLines;
+  /// Subtitle line cap. Defaults to one line with an ellipsis; null means no
+  /// cap, for rows whose copy carries a second sentence (Settings >
+  /// Notifications), which must not stop mid-sentence.
+  final int? subtitleMaxLines;
   final IconData? leadingIcon;
   final bool leadingDanger;
   final bool muted;

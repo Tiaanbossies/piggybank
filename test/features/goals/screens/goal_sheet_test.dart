@@ -119,7 +119,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('by 2027-03-01'), findsOneWidget);
+      // No-break space after "by", so the label and its date never wrap apart.
+      expect(find.textContaining('by\u00A02027-03-01'), findsOneWidget);
     });
 
     testWidgets('omits the "by" suffix when the goal has no target date', (tester) async {
