@@ -274,11 +274,13 @@ class PortfoliosApi {
 
   /// Returns `null` on a 404 (ticker not found) rather than throwing —
   /// callers treat "no match" as a normal, expected autocomplete outcome.
-  Future<TickerLookup?> tickerLookup(String q) async {
+  Future<TickerLookup?> tickerLookup(String q, {CancelToken? cancelToken}) async {
     try {
-      final response = await _client.dio.get('/portfolios/ticker-lookup', queryParameters: {'q': q});
+      final response = await _client.dio
+          .get('/portfolios/ticker-lookup', queryParameters: {'q': q}, cancelToken: cancelToken);
       return TickerLookup.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
       if (e.response?.statusCode == 404) return null;
       throw ApiClient.errorFrom(e);
     }
@@ -286,22 +288,45 @@ class PortfoliosApi {
 
   /// Always 200 server-side (empty `items` on failure) — safe to call on
   /// every keystroke for an autocomplete dropdown.
-  Future<List<TickerSearchResult>> tickerSearch(String q) async {
+  Future<List<TickerSearchResult>> tickerSearch(String q, {CancelToken? cancelToken}) async {
     try {
-      final response = await _client.dio.get('/portfolios/ticker-search', queryParameters: {'q': q});
+      final response = await _client.dio
+          .get('/portfolios/ticker-search', queryParameters: {'q': q}, cancelToken: cancelToken);
       final data = response.data as Map<String, dynamic>;
       return (data['items'] as List).map((e) => TickerSearchResult.fromJson(e as Map<String, dynamic>)).toList();
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
       throw ApiClient.errorFrom(e);
     }
   }
 
-  Future<TickerHistory> tickerHistory(String ticker, {String period = '3mo'}) async {
+  Future<TickerHistory> tickerHistory(String ticker, {String period = '3mo', CancelToken? cancelToken}) async {
     try {
-      final response = await _client.dio
-          .get('/portfolios/ticker-history', queryParameters: {'ticker': ticker, 'period': period});
+      final response = await _client.dio.get('/portfolios/ticker-history',
+          queryParameters: {'ticker': ticker, 'period': period}, cancelToken: cancelToken);
       return TickerHistory.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw ApiClient.errorFrom(e);
+    }
+  }
+
+  /// Up to 5 tickers in one request. A ticker that fails comes back as an item
+  /// with [TickerHistoryBatchItem.error] set, not as a failed call.
+  Future<List<TickerHistoryBatchItem>> tickerHistoryBatch(
+    List<String> tickers, {
+    required String period,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _client.dio.get('/portfolios/ticker-history/batch',
+          queryParameters: {'tickers': tickers.join(','), 'period': period}, cancelToken: cancelToken);
+      final data = response.data as Map<String, dynamic>;
+      return (data['items'] as List)
+          .map((e) => TickerHistoryBatchItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
       throw ApiClient.errorFrom(e);
     }
   }

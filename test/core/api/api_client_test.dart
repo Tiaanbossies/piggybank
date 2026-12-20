@@ -303,6 +303,44 @@ void main() {
       expect(callCount, 1);
     });
 
+    test('a POST connection failure is never replayed against the fallback', () async {
+      var callCount = 0;
+      final adapter = _CallbackAdapter((options) async {
+        callCount++;
+        throw DioException(requestOptions: options, type: DioExceptionType.connectionError);
+      });
+      final client = ApiClient(
+        baseUrl: 'https://api.test',
+        getAccessToken: () => 'token',
+        refreshAccessToken: () async => false,
+        onSessionExpired: () {},
+        fallbackBaseUrl: 'https://fallback.test',
+      );
+      client.dio.httpClientAdapter = adapter;
+
+      await expectLater(client.dio.post('/portfolios/'), throwsA(isA<DioException>()));
+      expect(callCount, 1);
+    });
+
+    test('a cancelled request is never retried against the fallback', () async {
+      var callCount = 0;
+      final adapter = _CallbackAdapter((options) async {
+        callCount++;
+        throw DioException(requestOptions: options, type: DioExceptionType.cancel);
+      });
+      final client = ApiClient(
+        baseUrl: 'https://api.test',
+        getAccessToken: () => 'token',
+        refreshAccessToken: () async => false,
+        onSessionExpired: () {},
+        fallbackBaseUrl: 'https://fallback.test',
+      );
+      client.dio.httpClientAdapter = adapter;
+
+      await expectLater(client.dio.get('/ping'), throwsA(isA<DioException>()));
+      expect(callCount, 1);
+    });
+
     test('a real HTTP error response is never retried against the fallback', () async {
       var callCount = 0;
       final adapter = _CallbackAdapter((options) async {
