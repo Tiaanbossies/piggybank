@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+import '../theme/app_tokens.dart';
+
 /// Supplied at build time with `--dart-define=SENTRY_DSN=...`. Empty in local
 /// development and in tests, and then Sentry is never started: no network
 /// calls leave the device.
@@ -125,17 +127,18 @@ class FriendlyErrorView extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
-        color: const Color(0xFFF7F8F6),
+        // Light tokens: this screen can render outside AppTheme.
+        color: AppTokens.light.bg,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Something went wrong on this screen. Go back and try again.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Color(0xFF1F2A24)),
+                  style: TextStyle(fontSize: 16, color: AppTokens.light.ink),
                 ),
                 if (kDebugMode) ...[
                   const SizedBox(height: 12),

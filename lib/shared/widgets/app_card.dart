@@ -32,7 +32,8 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final fill = color ?? t.surface;
+    // surfaceRaised equals surface in light, and is the tonal lift in dark.
+    final fill = color ?? t.surfaceRaised;
     Widget card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: AppRadius.cardAll,

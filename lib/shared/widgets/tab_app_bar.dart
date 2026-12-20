@@ -104,7 +104,6 @@ class _TabAppBarState extends State<TabAppBar> with SingleTickerProviderStateMix
     assert(widget.actions.length <= 3, 'TabAppBar takes two actions plus an optional overflow menu.');
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final shadow = Theme.of(context).colorScheme.shadow;
     final bar = AppBar(
       backgroundColor: Colors.transparent,
       leading: IconButton(
@@ -164,7 +163,7 @@ class _TabAppBarState extends State<TabAppBar> with SingleTickerProviderStateMix
           decoration: BoxDecoration(
             boxShadow: k <= 0
                 ? null
-                : [BoxShadow(color: shadow.withValues(alpha: 0.16 * k), blurRadius: 6, offset: const Offset(0, 2))],
+                : AppShadows.flash(k),
           ),
           child: child,
         );

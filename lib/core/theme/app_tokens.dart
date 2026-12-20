@@ -42,8 +42,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color bg;
   final Color surface;
 
-  /// Sheets, menus and the FAB container in dark mode, where depth is tonal
-  /// instead of a shadow. Equals [surface] in light mode.
+  /// The tonal lift in dark mode: AppCard fills, sheets, menus and dialogs,
+  /// where depth is tonal instead of a shadow. Equals [surface] in light mode.
   final Color surfaceRaised;
   final Color sunk;
   final Color ink;
@@ -87,10 +87,12 @@ class AppTokens extends ThemeExtension<AppTokens> {
     surface: Color(0xFFFFFDF8),
     surfaceRaised: Color(0xFFFFFDF8),
     sunk: Color(0xFFEFEADF),
-    ink: Color(0xFF1A1F1A),
-    muted: Color(0xFF595E54),
-    inkFaint: Color(0xFF666B61),
-    outline: Color(0xFF8C8A7C),
+    // Warm charcoal and stone (90% warm neutrals). outline is #857E72, not
+    // #8E877B: the warmer value falls to 2.97:1 on sunk, under the 3:1 floor.
+    ink: Color(0xFF1F1C18),
+    muted: Color(0xFF5C574F),
+    inkFaint: Color(0xFF6B655C),
+    outline: Color(0xFF857E72),
     primary: Color(0xFF1E5B3E),
     onPrimary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFFDCEBDD),
@@ -110,14 +112,18 @@ class AppTokens extends ThemeExtension<AppTokens> {
   );
 
   static const dark = AppTokens(
-    bg: Color(0xFF121512),
-    surface: Color(0xFF1A1E1A),
-    surfaceRaised: Color(0xFF222722),
-    sunk: Color(0xFF0E110E),
-    ink: Color(0xFFECEAE2),
-    muted: Color(0xFFA7ACA2),
-    inkFaint: Color(0xFF8E9488),
-    outline: Color(0xFF6E7469),
+    // Matte warm charcoal, three steps (bg, surface, surfaceRaised). Cards sit
+    // on surfaceRaised so they lift off bg (1.25:1, up from 1.09:1 flat).
+    bg: Color(0xFF141311),
+    surface: Color(0xFF1F1D1A),
+    surfaceRaised: Color(0xFF2A2723),
+    sunk: Color(0xFF0F0E0C),
+    ink: Color(0xFFEFECE4),
+    muted: Color(0xFFACA79D),
+    // Tuned from #918B80: that fails 4.5:1 on surfaceRaised (4.39:1).
+    inkFaint: Color(0xFF958F84),
+    // Tuned from #736E65: that fails 3:1 on surfaceRaised (2.94:1).
+    outline: Color(0xFF7A7568),
     primary: Color(0xFF8FCBA4),
     onPrimary: Color(0xFF0E2A1C),
     primaryContainer: Color(0xFF24402F),
@@ -131,9 +137,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
     heroSecondary: Color(0xFFA9C9B4),
     heroBar: Color(0xFF8FCBA4),
     heroTrack: Color(0xFF2C4A38),
-    tiles: [Color(0xFF24402F), Color(0xFF3D3220), Color(0xFF3E2A22), Color(0xFF26332B), Color(0xFF262A26)],
-    tileIcons: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFFA9C9B4), Color(0xFFA7ACA2)],
-    chartSeries: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFFA9C9B4), Color(0xFFB7A3E8)],
+    // Slot [3] was sage (#A9C9B4 / #26332B), which collapsed into forest under
+    // deuteranopia (OKLab dE 0.021). Now mineral teal, which keeps dE 0.04+.
+    tiles: [Color(0xFF24402F), Color(0xFF3D3220), Color(0xFF3E2A22), Color(0xFF1C3136), Color(0xFF262A26)],
+    tileIcons: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFF6CA6B0), Color(0xFFA7ACA2)],
+    chartSeries: [Color(0xFF8FCBA4), Color(0xFFE3B866), Color(0xFFE0A283), Color(0xFF6CA6B0), Color(0xFFB7A3E8)],
   );
 
   @override
@@ -280,6 +288,10 @@ abstract final class AppShadows {
   static List<BoxShadow> level1(Brightness b) => b == Brightness.dark
       ? const []
       : [BoxShadow(color: tint.withValues(alpha: 0.08), offset: const Offset(0, 4), blurRadius: 16)];
+
+  /// The M2 tab-retap flash: [k] is 0 at rest and 1 at the peak of the pulse.
+  static List<BoxShadow> flash(double k) =>
+      [BoxShadow(color: tint.withValues(alpha: 0.16 * k), offset: const Offset(0, 2), blurRadius: 6)];
 
   /// Sheets, menus and the floating CTA. The FAB itself draws Material
   /// elevation (see app_theme.dart), which Flutter cannot give a custom shadow.
