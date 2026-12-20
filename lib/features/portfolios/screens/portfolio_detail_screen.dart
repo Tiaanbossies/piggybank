@@ -54,7 +54,7 @@ class PortfolioDetailScreen extends ConsumerWidget {
           if (portfolio.portfolioType == PortfolioType.tfsa)
             IconButton(
               icon: const Icon(Icons.receipt_long_outlined),
-              tooltip: 'TFSA contribution ledger',
+              tooltip: 'TFSA contributions',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const TfsaLedgerScreen()),
               ),
@@ -62,7 +62,7 @@ class PortfolioDetailScreen extends ConsumerWidget {
           if (portfolio.portfolioType == PortfolioType.ra)
             IconButton(
               icon: const Icon(Icons.receipt_long_outlined),
-              tooltip: 'Retirement Annuity ledger',
+              tooltip: 'Retirement Annuity contributions',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const RaLedgerScreen()),
               ),

@@ -25,7 +25,7 @@ class MockOnboardingStore extends Mock implements OnboardingStore {}
 const _user = User(id: 'u1', email: 'a@b.com', fullName: 'A B', role: 'user', isActive: true);
 
 const _pageTitles = [
-  "Hi, I'm Penny!",
+  "Hi, I'm Penny",
   'Your day at a glance',
   "You're all set",
 ];
@@ -113,17 +113,17 @@ void main() {
     verify(() => mockOnboardingStore.clearPending('u1')).called(1);
   });
 
-  testWidgets('Get Started only appears on the final page and calls completeOnboarding', (tester) async {
+  testWidgets('Get started only appears on the final page and calls completeOnboarding', (tester) async {
     await tester.pumpWidget(buildScreen());
     await tester.pump(const Duration(milliseconds: 300));
 
     for (var i = 0; i < _pageTitles.length - 1; i++) {
-      expect(find.text('Get Started'), findsNothing, reason: 'page $i');
+      expect(find.text('Get started'), findsNothing, reason: 'page $i');
       await tapNext(tester);
     }
-    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
 
-    await tester.tap(find.text('Get Started'));
+    await tester.tap(find.text('Get started'));
     await tester.pump();
     await tester.pump();
 

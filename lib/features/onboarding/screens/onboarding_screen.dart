@@ -34,13 +34,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // activation, so their slides were cut. See the PR for the cut copy.
   static const _pages = <TourPage>[
     TourPage(
-      title: "Hi, I'm Penny!",
+      title: "Hi, I'm Penny",
       body: "I'll be your guide to your money — let's take a quick look around.",
     ),
     TourPage(
       icon: Icons.home_outlined,
       title: 'Your day at a glance',
-      body: "Home shows what's left to spend this month. Bank notifications, CSV imports or your first transaction fill it in.",
+      body: "Home shows what's left to spend this month. Bank alerts, CSV imports or entries fill it in.",
     ),
     TourPage(
       title: "You're all set",
@@ -145,7 +145,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: isLast ? _complete : _next,
-                    child: Text(isLast ? 'Get Started' : 'Next'),
+                    child: Text(isLast ? 'Get started' : 'Next'),
                   ),
                 ),
               ),

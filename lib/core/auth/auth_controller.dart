@@ -319,7 +319,7 @@ class AuthController extends StateNotifier<AuthState> {
       // Hardware with nothing enrolled cannot unlock: skip the prompt and let the caller show PIN entry.
       if (!await hasEnrolledBiometrics()) return false;
       final ok = await _localAuth.authenticate(
-        localizedReason: 'Unlock Piggybank',
+        localizedReason: 'Open Piggybank',
         options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
       );
       if (ok) state = state.copyWith(locked: false);

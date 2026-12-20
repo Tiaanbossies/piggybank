@@ -176,7 +176,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), '1234');
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Open Piggybank'));
       await tester.pumpAndSettle();
 
       expect(authController.state.locked, false);
@@ -197,7 +197,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), '0000');
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Open Piggybank'));
       await tester.pumpAndSettle();
 
       expect(find.text('Incorrect PIN'), findsOneWidget);
@@ -291,7 +291,7 @@ void main() {
       expect(boxColour(tester), AppTokens.light.outline);
 
       await tester.enterText(find.byType(TextField), '0000');
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Open Piggybank'));
       for (var i = 0; i < 20 && find.text('Incorrect PIN').evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 10));
       }
@@ -316,7 +316,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), '1234');
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Open Piggybank'));
       await tester.pumpAndSettle();
       expect(authController.state.locked, false);
       expect(haptics, ['HapticFeedbackType.lightImpact']);

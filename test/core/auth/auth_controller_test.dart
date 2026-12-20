@@ -256,7 +256,7 @@ void main() {
 
         when(() => mockLocalAuth.canCheckBiometrics).thenAnswer((_) async => true);
         when(() => mockLocalAuth.authenticate(
-          localizedReason: 'Unlock Piggybank',
+          localizedReason: 'Open Piggybank',
           options: any(named: 'options'),
         )).thenAnswer((_) async => true);
 

@@ -29,7 +29,7 @@ class RaLedgerScreen extends ConsumerWidget {
     final contributionsAsync = ref.watch(raContributionsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Retirement Annuity ledger')),
+      appBar: AppBar(title: const Text('Retirement Annuity')),
       body: SafeArea(
         child: AppRefresh(
           onRefresh: () async {
