@@ -1,6 +1,6 @@
 # Piggybank — Canonical Design System (`DESIGN.md`)
 **Status:** FROZEN — v2.0 (Ledger Pocket 2.0) · **Date:** 2026-12-21
-**Supersedes:** All Phase 0 written specs, the 2026-08-16 mockup notes, and the exploratory Stitch brief (`docs/stitch-design-brief.md` is reference-only, never canonical).
+**Supersedes:** All Phase 0 written specs, the prior external mockup notes (the 2026-08-16 mockup notes, kept outside this file), and the exploratory Stitch brief (`docs/stitch-design-brief.md` is reference-only, never canonical). The revision sections below stay as this file's own history and are not superseded.
 **Change Rule:** Any change to tokens, typography, ZAR formatting, or brand rules requires a new `DEC-###` entry marked `Status: LOCKED` in `04_Projects/piggybank-redesign/DECISIONS.md`.
 
 ## Brand Constitution (locked for Ledger Pocket 2.0)
@@ -144,7 +144,7 @@ actions. Ordinary spending renders in ink, and a budget at 84 % is not red.
 - **Nunito Sans** (OFL) is used for body text, labels, buttons and chips, at weights 400, 600 and 700.
 - Both replace Manrope (2026-10).
 - **Every money figure uses tabular figures.** `moneyTextStyle()` in `app_theme.dart` stays the one place this is implemented.
-- **Hero money format:** no cents. Rows show "R 1 245,50". Income carries "+" in positive; spending carries "−" in ink.
+- **Hero money format:** no cents. Rows show "R 1 245,50". Income carries "+" in positive; spending carries "−" in ink.
 - **Scale** (size/line/weight):
   - display 40/44/800, hero only
   - headline 28/34/800
