@@ -4,6 +4,20 @@ import 'package:flutter/services.dart';
 /// Phase D). The channel name is a constant shared only by string literal
 /// with the Kotlin side — there's no codegen here, this project has no
 /// other platform channels yet to build shared tooling around.
+/// Apps whose notifications are mostly people, not banks. The native filter
+/// reads nothing from these until the user ticks at least one sender.
+/// Must match `DetectionFilter.MESSAGING_PACKAGES` in Kotlin.
+const messagingPackages = {
+  'com.google.android.apps.messaging',
+  'com.samsung.android.messaging',
+  'com.android.mms',
+  'com.whatsapp',
+  'com.whatsapp.w4b',
+  'org.telegram.messenger',
+  'org.thoughtcrime.securesms',
+  'com.facebook.orca',
+};
+
 class NotificationListenerChannel {
   static const _channel = MethodChannel('za.co.fynboscreative.piggybank/notification_detection');
 
@@ -14,6 +28,18 @@ class NotificationListenerChannel {
     final result = await _channel.invokeMethod<bool>('isNotificationListenerEnabled');
     return result ?? false;
   }
+
+  /// Whether the system has actually bound the listener. Access can be
+  /// granted while nothing is delivered (app update, OEM battery kill);
+  /// a `false` here also asks Android to rebind it.
+  Future<bool> isConnected() async {
+    final result = await _channel.invokeMethod<bool>('isNotificationListenerConnected');
+    return result ?? false;
+  }
+
+  /// Opens Android's battery-optimisation list, where the user sets
+  /// Piggybank to "Unrestricted"/"Don't optimise". No permission needed.
+  Future<void> openBatteryOptimizationSettings() => _channel.invokeMethod<void>('openBatteryOptimizationSettings');
 
   /// Opens the system "Notification access" settings page
   /// (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`) — a manual toggle,
@@ -57,17 +83,32 @@ class NotificationListenerChannel {
     );
   }
 
+  /// Binds the native queue to the signed-in user (F-02). Pass the user id at
+  /// sign-in and null at sign-out. A change of owner wipes the phone's queue,
+  /// allowlists, seen senders and trim count, so nothing captured for one
+  /// user can be uploaded under another.
+  Future<void> setQueueOwner(String? userId) =>
+      _channel.invokeMethod<void>('setQueueOwner', {'userId': userId});
+
   /// Non-destructive read of the queued items (oldest first, capped at the
-  /// backend's ~25-item ingest batch size). Callers must call
-  /// [acknowledgeQueuedItems] only after a *successful* upload — peeking
-  /// never removes anything, so a failed upload never loses data.
-  Future<List<Map<String, dynamic>>> peekQueuedItems() async {
-    final result = await _channel.invokeMethod<List<dynamic>>('peekQueuedItems');
+  /// backend's ~25-item ingest batch size). Returns nothing unless the queue
+  /// belongs to [ownerUserId]. Callers must call [acknowledgeQueuedItems]
+  /// only after a *successful* upload — peeking never removes anything, so a
+  /// failed upload never loses data.
+  Future<List<Map<String, dynamic>>> peekQueuedItems({required String ownerUserId}) async {
+    final result = await _channel.invokeMethod<List<dynamic>>(
+      'peekQueuedItems',
+      {'ownerUserId': ownerUserId},
+    );
     return (result ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   /// Removes the first [count] items from the front of the native queue —
-  /// call only once the backend has confirmed it received them.
-  Future<void> acknowledgeQueuedItems(int count) =>
-      _channel.invokeMethod<void>('acknowledgeQueuedItems', {'count': count});
+  /// call only once the backend has confirmed it received them. Does nothing
+  /// if the queue now belongs to a different user.
+  Future<void> acknowledgeQueuedItems(int count, {required String ownerUserId}) =>
+      _channel.invokeMethod<void>(
+        'acknowledgeQueuedItems',
+        {'count': count, 'ownerUserId': ownerUserId},
+      );
 }

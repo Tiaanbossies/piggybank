@@ -31,7 +31,7 @@ import '../widgets/signed_amount.dart';
 import '../widgets/transaction_sheet.dart';
 
 /// The Transactions tab's overflow menu items.
-enum _TransactionsMenu { expenses, categories, import, importHistory }
+enum _TransactionsMenu { insights, expenses, categories, import, importHistory }
 
 /// Grouped-list-cells pattern per DESIGN.md § Transactions: rows grouped by
 /// date (newest first), tapping a row opens an edit sheet reusing the same
@@ -47,6 +47,15 @@ class TransactionsScreen extends ConsumerWidget {
     final loadingMore = currentPage.isLoading && currentPage.hasValue && ref.watch(transactionPaginationProvider) > 0;
     final selectedType = ref.watch(transactionFiltersProvider).transactionType;
     final reviewCount = ref.watch(pendingReviewCountProvider);
+    final f = ref.watch(transactionFiltersProvider);
+    final unfiltered = f.accountId == null &&
+        f.transactionType == null &&
+        f.dateFrom == null &&
+        f.dateTo == null &&
+        f.category == null;
+    // Empty and unfiltered: the empty state's own CTA is the one primary, so
+    // the FAB steps aside rather than doubling it.
+    final hideFab = currentPage.hasValue && unfiltered && ref.watch(accumulatedTransactionsProvider).isEmpty;
 
     return Scaffold(
       appBar: TabAppBar(
@@ -63,18 +72,22 @@ class TransactionsScreen extends ConsumerWidget {
               tooltip: reviewCount == 1 ? 'Review 1 detected transaction' : 'Review $reviewCount detected transactions',
               onPressed: () => openPendingReview(context),
             ),
-          IconButton(
-            key: const Key('transactions-insights'),
-            icon: const Icon(Icons.insights_outlined),
-            tooltip: 'Insights',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrendsScreen())),
-          ),
+          // With the badge showing, Insights moves into the overflow menu: four
+          // app-bar slots left "Transactions" truncated to "Transact…" at 360 dp.
+          if (reviewCount == 0)
+            IconButton(
+              key: const Key('transactions-insights'),
+              icon: const Icon(Icons.insights_outlined),
+              tooltip: 'Insights',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrendsScreen())),
+            ),
           PopupMenuButton<_TransactionsMenu>(
             key: const Key('transactions-overflow'),
             tooltip: 'More',
             onSelected: (item) => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => switch (item) {
+                  _TransactionsMenu.insights => const TrendsScreen(),
                   _TransactionsMenu.expenses => const ExpensesSummaryScreen(),
                   _TransactionsMenu.categories => const ManageCategoriesScreen(),
                   _TransactionsMenu.import => const ImportsScreen(),
@@ -82,11 +95,12 @@ class TransactionsScreen extends ConsumerWidget {
                 },
               ),
             ),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: _TransactionsMenu.expenses, child: Text('Expenses summary')),
-              PopupMenuItem(value: _TransactionsMenu.categories, child: Text('Manage categories')),
-              PopupMenuItem(value: _TransactionsMenu.import, child: Text('Import CSV / Scan receipt')),
-              PopupMenuItem(value: _TransactionsMenu.importHistory, child: Text('Import history')),
+            itemBuilder: (_) => [
+              if (reviewCount > 0) const PopupMenuItem(value: _TransactionsMenu.insights, child: Text('Insights')),
+              const PopupMenuItem(value: _TransactionsMenu.expenses, child: Text('Expenses summary')),
+              const PopupMenuItem(value: _TransactionsMenu.categories, child: Text('Manage categories')),
+              const PopupMenuItem(value: _TransactionsMenu.import, child: Text('Import CSV / Scan receipt')),
+              const PopupMenuItem(value: _TransactionsMenu.importHistory, child: Text('Import history')),
             ],
           ),
         ],
@@ -160,28 +174,30 @@ class TransactionsScreen extends ConsumerWidget {
                     final accumulated = ref.watch(accumulatedTransactionsProvider);
 
                     if (accumulated.isEmpty) {
-                      final f = ref.watch(transactionFiltersProvider);
-                      final unfiltered = f.accountId == null &&
-                          f.transactionType == null &&
-                          f.dateFrom == null &&
-                          f.dateTo == null &&
-                          f.category == null;
                       return ListView(
                         primary: true,
                         padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s16, AppSpace.gutter, AppSpace.fabInset),
                         children: [
                           if (unfiltered)
-                            const EmptyState(
+                            EmptyState(
                               icon: Icons.receipt_long_outlined,
                               title: 'No transactions yet.',
-                              hint: 'Tap "Add transaction" below to log one.',
+                              hint: 'Log your first one by hand to start your running total.',
                               mascot: true,
+                              action: ElevatedButton(
+                                key: const Key('transactions-empty-add'),
+                                onPressed: () => showTransactionSheet(context),
+                                child: const Text('Add transaction'),
+                              ),
                             )
                           else
-                            const Center(
-                              child: Padding(
-                                padding: EdgeInsets.only(top: 48),
-                                child: Text('No transactions match this filter.'),
+                            EmptyState(
+                              icon: Icons.filter_alt_outlined,
+                              title: 'No transactions match this filter.',
+                              action: OutlinedButton(
+                                key: const Key('transactions-clear-filters'),
+                                onPressed: () => ref.read(transactionFiltersProvider.notifier).clear(),
+                                child: const Text('Clear filters'),
                               ),
                             ),
                         ],
@@ -224,7 +240,7 @@ class TransactionsScreen extends ConsumerWidget {
                         if (loadingMore) {
                           return const Padding(
                             key: Key('load-more-skeleton'),
-                            padding: EdgeInsets.only(top: 16),
+                            padding: EdgeInsets.only(top: AppSpace.s16),
                             child: SkeletonRows(count: 3),
                           );
                         }
@@ -232,7 +248,7 @@ class TransactionsScreen extends ConsumerWidget {
                         return Padding(
                           padding: const EdgeInsets.only(top: AppSpace.sectionGap),
                           child: Center(
-                            child: ElevatedButton.icon(
+                            child: OutlinedButton.icon(
                               icon: const Icon(Icons.add),
                               label: Text('Load more (${accumulated.length} of ${page.total})'),
                               onPressed: () => ref.read(transactionPaginationProvider.notifier).loadMore(),
@@ -249,7 +265,9 @@ class TransactionsScreen extends ConsumerWidget {
         ),
       ),
       // Folds to its icon while the list scrolls down (M42).
-      floatingActionButton: Builder(
+      floatingActionButton: hideFab
+          ? null
+          : Builder(
         builder: (context) => ShrinkingFab(
           controller: PrimaryScrollController.of(context),
           icon: Icons.add,
@@ -290,7 +308,7 @@ class TransactionsScreen extends ConsumerWidget {
 
 /// One day of the list (visual spec §4.1): the date on the left and the
 /// day's total on the right in `overline`, over one group card. Days are
-/// separated by a hairline in `outline` at 30 %.
+/// separated by a 24 dp gap, not a rule (Refactoring UI: space before lines).
 class _DayGroup extends StatelessWidget {
   const _DayGroup({required this.date, required this.total, required this.first, required this.transactions});
 
@@ -309,9 +327,9 @@ class _DayGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!first) Divider(height: 1, thickness: 1, color: t.outline.withValues(alpha: 0.3)),
+        if (!first) const SizedBox(height: AppSpace.sectionGap),
         Padding(
-          padding: const EdgeInsets.only(top: AppSpace.s16, bottom: AppSpace.s8),
+          padding: EdgeInsets.only(top: first ? AppSpace.s16 : 0, bottom: AppSpace.s8),
           child: Row(
             children: [
               Expanded(child: Text(dayLabel(date), style: overline)),
@@ -370,11 +388,11 @@ class _TransactionFilterSheet extends ConsumerWidget {
     final accountsAsync = ref.watch(accountsProvider);
 
     return Padding(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        MediaQuery.of(context).viewInsets.bottom + AppSpace.sectionGap,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -457,16 +475,18 @@ class _TransactionFilterSheet extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(height: 24),
-            ElevatedButton(
+            const SizedBox(height: AppSpace.sectionGap),
+            // Done is the sheet's one primary: filters already apply as you
+            // pick them, so there is nothing to submit.
+            OutlinedButton(
               onPressed: () {
                 ref.read(transactionFiltersProvider.notifier).clear();
                 Navigator.of(context).pop();
               },
               child: const Text('Clear all filters'),
             ),
-            const SizedBox(height: 12),
-            TextButton(
+            const SizedBox(height: AppSpace.s12),
+            ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Done'),
             ),

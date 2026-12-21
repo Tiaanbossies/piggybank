@@ -21,6 +21,19 @@ TextStyle moneyTextStyle(BuildContext context, {double? fontSize, FontWeight? fo
   );
 }
 
+/// Caption role: the 12 px labelSmall size in regular weight, without the
+/// overline tracking. For metadata, hints and table headers (Refactoring UI
+/// ch.4: no raw `fontSize` in feature code).
+TextStyle? captionStyle(BuildContext context, {Color? color, FontWeight? weight}) =>
+    Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontWeight: weight ?? FontWeight.w400, letterSpacing: 0);
+
+/// Money held in a String, at the 16 px row role (titleMedium, Plus Jakarta
+/// Sans, w700) with tabular figures. For values already formatted; prefer
+/// `MoneyText` when the value is a number.
+TextStyle? moneyRowStyle(BuildContext context, {Color? color}) => Theme.of(
+  context,
+).textTheme.titleMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]);
+
 abstract final class AppTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
@@ -28,6 +41,17 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final t = isDark ? AppTokens.dark : AppTokens.light;
+
+    // Ink state layers (spec §1.4): hover 4 % light / 6 % dark, pressed or
+    // focused 10 % / 12 %. Every interactive widget reads these, so none falls
+    // back to Material's default tints.
+    final hover = t.ink.withValues(alpha: isDark ? 0.06 : 0.04);
+    final pressed = t.ink.withValues(alpha: isDark ? 0.12 : 0.10);
+    final layer = WidgetStateProperty.resolveWith<Color?>((s) {
+      if (s.contains(WidgetState.pressed) || s.contains(WidgetState.focused)) return pressed;
+      if (s.contains(WidgetState.hovered)) return hover;
+      return null;
+    });
 
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -56,7 +80,7 @@ abstract final class AppTheme {
       inverseSurface: t.ink,
       onInverseSurface: t.bg,
       inversePrimary: t.primaryContainer,
-      shadow: const Color(0xFF1E5B3E),
+      shadow: AppShadows.tint,
       scrim: t.ink,
     );
 
@@ -84,7 +108,8 @@ abstract final class AppTheme {
           headlineSmall: jakarta(body.headlineSmall, 24, 30, FontWeight.w800),
           titleLarge: jakarta(body.titleLarge, 20, 26, FontWeight.w700),
           titleMedium: jakarta(body.titleMedium, 16, 22, FontWeight.w700),
-          titleSmall: jakarta(body.titleSmall, 16, 22, FontWeight.w700),
+          // Row titles: one step lighter than section headers (D3, two weights).
+          titleSmall: jakarta(body.titleSmall, 16, 22, FontWeight.w600),
           bodyLarge: nunito(body.bodyLarge, 16, 24, FontWeight.w400),
           bodyMedium: nunito(body.bodyMedium, 14, 20, FontWeight.w400),
           bodySmall: nunito(body.bodySmall, 14, 20, FontWeight.w400),
@@ -107,6 +132,13 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: t.bg,
       canvasColor: t.bg,
+      hoverColor: hover,
+      focusColor: pressed,
+      highlightColor: pressed,
+      splashColor: pressed,
+      // Count badges (notification bell, review count) were Material's error
+      // red. They now use the forest anchor, so a count reads as information.
+      badgeTheme: BadgeThemeData(backgroundColor: t.primary, textColor: t.onPrimary),
       textTheme: textTheme,
       extensions: [
         t,
@@ -162,7 +194,7 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -173,7 +205,7 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -183,11 +215,16 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(overlayColor: layer),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: t.primary, shape: pill, textStyle: textTheme.labelLarge),
+        style: TextButton.styleFrom(
+          foregroundColor: t.primary,
+          shape: pill,
+          textStyle: textTheme.labelLarge,
+        ).copyWith(overlayColor: layer),
       ),
+      iconButtonTheme: IconButtonThemeData(style: ButtonStyle(overlayColor: layer)),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: t.primary,
         foregroundColor: t.onPrimary,
@@ -293,7 +330,7 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: t.surfaceRaised,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.tileAll),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(999)),

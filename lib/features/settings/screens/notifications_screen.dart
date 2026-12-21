@@ -25,9 +25,8 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 /// backend ever grows more keys; nothing else needs to change.
 const _preferenceRows = [
   (key: 'review_reminders', title: 'Transactions to review', subtitle: 'When Penny picks up new transactions'),
-  (key: 'budget_alerts', title: 'Budget alerts', subtitle: 'When a budget reaches 80% or goes over'),
-  (key: 'goal_milestones', title: 'Goal milestones', subtitle: 'At 25%, 50%, 75% and when a goal is reached'),
-  (key: 'weekly_summary', title: 'Weekly summary', subtitle: 'A weekly recap of spending and progress'),
+  (key: 'budget_alerts', title: 'Budget alerts', subtitle: 'When a budget reaches 80% or goes over. The alert appears in your Home inbox'),
+  (key: 'goal_milestones', title: 'Goal milestones', subtitle: 'At 25%, 50%, 75% and when a goal is reached. The alert appears in your Home inbox'),
 ];
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
@@ -77,7 +76,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (_error != null) ...[
                       Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -89,6 +87,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           GroupRow(
                             title: row.title,
                             subtitle: row.subtitle,
+                            // Budget and goal copy has a second sentence; any cap cut it mid-sentence.
+                            subtitleMaxLines: null,
                             trailing: AppSwitch(
                               value: _valueFor(row.key),
                               onChanged: _busy ? null : (v) => _toggle(row.key, v),

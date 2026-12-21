@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../features/detection/native/notification_listener_channel.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_error.dart';
 import 'auth_api.dart';
 import 'auth_state.dart';
+import 'biometric_preference.dart';
 import 'onboarding_store.dart';
 import 'secure_storage.dart';
+import 'user.dart';
 
 class AuthController extends StateNotifier<AuthState> {
   AuthController({
@@ -15,14 +20,37 @@ class AuthController extends StateNotifier<AuthState> {
     required this._secureStorage,
     required this._localAuth,
     required this._onboardingStore,
-  }) : super(AuthState.initial) {
+    bool Function()? biometricPreferred,
+    this._bindNotificationOwner,
+  })  : _biometricPreferred = biometricPreferred ?? _biometricOnByDefault,
+        super(AuthState.initial) {
     restoreSession();
   }
+
+  static bool _biometricOnByDefault() => true;
 
   final AuthApi _authApi;
   final SecureStorage _secureStorage;
   final LocalAuthentication _localAuth;
   final OnboardingStore _onboardingStore;
+
+  /// Whether the user has biometric unlock switched on (Security screen).
+  final bool Function() _biometricPreferred;
+
+  /// Binds the native notification queue to the signed-in user (F-02). Null in tests.
+  final Future<void> Function(String? userId)? _bindNotificationOwner;
+
+  /// Binds the phone's notification queue to [userId], or unbinds it with null.
+  /// Errors are swallowed: with no native queue (tests, iOS) there is nothing to
+  /// bind. A failed sign-out wipe still cannot leak data across users, because
+  /// the next sign-in binds its own owner, and any change of owner wipes.
+  void _bindOwner(String? userId) {
+    final bind = _bindNotificationOwner;
+    if (bind == null) return;
+    // Dispatched, not awaited: platform-channel calls are handled in order, so the
+    // owner is set before any later flush, and sign-in state is never held back for it.
+    unawaited(bind(userId).catchError((_) {}));
+  }
 
   /// Called once at app startup: if a refresh token is already stored,
   /// silently re-authenticate and require an app-lock unlock before the UI
@@ -30,25 +58,35 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> restoreSession() async {
     final refreshToken = await _secureStorage.readRefreshToken();
     if (refreshToken == null) {
+      _bindOwner(null);
       state = AuthState.unauthenticated(
         biometricLoginAvailable: await _secureStorage.readBiometricRefreshToken() != null,
       );
       return;
     }
-    final pair = await _authApi.refresh(refreshToken);
+    final TokenPair? pair;
+    try {
+      pair = await _authApi.refresh(refreshToken);
+    } on ApiError {
+      // No signal: keep the stored token so the next open restores the session.
+      state = AuthState.unauthenticated();
+      return;
+    }
     if (pair == null) {
       await _secureStorage.clearRefreshToken();
+      _bindOwner(null);
       state = AuthState.unauthenticated();
       return;
     }
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
       user: user,
-      locked: true,
+      locked: await _lockRequired(user),
       consentsRequired: consentsRequired,
       onboardingRequired: _onboardingStore.isPending(user.id),
     );
@@ -61,6 +99,7 @@ class AuthController extends StateNotifier<AuthState> {
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
@@ -79,6 +118,7 @@ class AuthController extends StateNotifier<AuthState> {
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     await _onboardingStore.markPending(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
@@ -141,6 +181,8 @@ class AuthController extends StateNotifier<AuthState> {
   /// fingerprint" (QA A5). Otherwise, and always from the lock screen and
   /// account deletion, it's revoked server-side and nothing is kept.
   Future<void> logout({bool keepBiometricLogin = false}) async {
+    // Unbind first, so the phone's queue is wiped even if the server call below fails.
+    _bindOwner(null);
     final refreshToken = await _secureStorage.readRefreshToken();
     if (keepBiometricLogin && refreshToken != null && await _canCheckBiometrics()) {
       await _secureStorage.writeBiometricRefreshToken(refreshToken);
@@ -169,12 +211,14 @@ class AuthController extends StateNotifier<AuthState> {
     final pair = await _authApi.refresh(kept);
     await _secureStorage.clearBiometricRefreshToken();
     if (pair == null) {
+      _bindOwner(null);
       state = AuthState.unauthenticated();
       return false;
     }
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
+    _bindOwner(user.id);
     state = AuthState(
       status: AuthStatus.authenticated,
       accessToken: pair.accessToken,
@@ -198,6 +242,18 @@ class AuthController extends StateNotifier<AuthState> {
       // Best effort: it expires on its own.
     }
     if (!state.isAuthenticated && state.biometricLoginAvailable) state = AuthState.unauthenticated();
+  }
+
+  /// Whether at least one biometric (fingerprint or face) is enrolled. Sensor
+  /// hardware alone is not enough: [canCheckBiometrics] is true for a
+  /// fingerprint sensor with nothing enrolled, the case that trapped users
+  /// behind the lock screen.
+  Future<bool> hasEnrolledBiometrics() async {
+    try {
+      return (await _localAuth.getAvailableBiometrics()).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> _canCheckBiometrics() async {
@@ -249,6 +305,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> handleSessionExpired() async {
+    _bindOwner(null);
     await _secureStorage.clearRefreshToken();
     state = AuthState.unauthenticated();
   }
@@ -259,10 +316,10 @@ class AuthController extends StateNotifier<AuthState> {
   /// silently unlocked.
   Future<bool> unlockWithBiometrics() async {
     try {
-      final canCheck = await _localAuth.canCheckBiometrics || await _localAuth.isDeviceSupported();
-      if (!canCheck) return false;
+      // Hardware with nothing enrolled cannot unlock: skip the prompt and let the caller show PIN entry.
+      if (!await hasEnrolledBiometrics()) return false;
       final ok = await _localAuth.authenticate(
-        localizedReason: 'Unlock Piggybank',
+        localizedReason: 'Open Piggybank',
         options: const AuthenticationOptions(biometricOnly: false, stickyAuth: true),
       );
       if (ok) state = state.copyWith(locked: false);
@@ -287,13 +344,25 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  void lockApp() {
-    if (state.isAuthenticated) state = state.copyWith(locked: true);
+  /// Locks the app after the background timer, but only when there is a
+  /// working unlock method (see [_lockRequired]); otherwise it stays open.
+  Future<void> lockApp() async {
+    if (!state.isAuthenticated) return;
+    if (!await _lockRequired(state.user)) return;
+    state = state.copyWith(locked: true);
+  }
+
+  /// Whether a lock on this session has a way out: a PIN, or biometrics the
+  /// user switched on and that are enrolled on this device. With neither, the
+  /// lock screen could only offer "Log out", so the app opens unlocked.
+  Future<bool> _lockRequired(User? user) async {
+    if (user?.hasPin ?? false) return true;
+    return _biometricPreferred() && await hasEnrolledBiometrics();
   }
 }
 
 final secureStorageProvider = Provider<SecureStorage>((ref) => SecureStorage());
-final authApiProvider = Provider<AuthApi>((ref) => AuthApi(fallbackBaseUrl: ApiConfig.fallbackBaseUrl));
+final authApiProvider = Provider<AuthApi>((ref) => AuthApi());
 final localAuthProvider = Provider<LocalAuthentication>((ref) => LocalAuthentication());
 
 final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
@@ -302,6 +371,8 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     secureStorage: ref.read(secureStorageProvider),
     localAuth: ref.read(localAuthProvider),
     onboardingStore: ref.read(onboardingStoreProvider),
+    biometricPreferred: () => ref.read(biometricPreferenceProvider),
+    bindNotificationOwner: NotificationListenerChannel().setQueueOwner,
   );
 });
 
@@ -323,6 +394,5 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     refreshAccessToken: controller.refreshAccessToken,
     onSessionExpired: controller.handleSessionExpired,
     onConsentsRequired: controller.markConsentsRequired,
-    fallbackBaseUrl: ApiConfig.fallbackBaseUrl,
   );
 });

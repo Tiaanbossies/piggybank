@@ -14,6 +14,7 @@ import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/expand_section.dart';
 import '../../../shared/widgets/progress_card.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../../shared/widgets/submit_button.dart';
 import '../../categories/providers/categories_provider.dart';
 import '../../categories/widgets/category_field.dart';
 import '../models/goal.dart';
@@ -65,12 +66,18 @@ class GoalsBody extends ConsumerWidget {
                 key: const ValueKey('empty'),
                 primary: true,
                 padding: _padding,
-                children: const [
+                children: [
                   EmptyState(
                     icon: Icons.flag_outlined,
                     title: 'No goals yet.',
                     mascot: true,
-                    hint: 'Tap "Add goal" below to set one up.',
+                    hint: 'Set a savings target and watch it fill up.',
+                    // The Plan FAB steps aside while this list is empty, so this is the one primary.
+                    action: ElevatedButton(
+                      key: const Key('goals-empty-add'),
+                      onPressed: () => showAddGoalSheet(context),
+                      child: const Text('Add goal'),
+                    ),
                   ),
                 ],
               );
@@ -112,7 +119,8 @@ class _GoalRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final targetDate = goal.targetDate;
     final footnote = '${formatZAR(goal.currentAmount)} saved / ${formatZAR(goal.targetAmount)} goal'
-        '${targetDate == null ? '' : ' / by ${_formatDate(targetDate)}'}';
+        // The no-break space keeps "by" on the same line as its date.
+        '${targetDate == null ? '' : ' / by\u00A0${_formatDate(targetDate)}'}';
     void edit() => showEditGoalSheet(context, goal);
     final child = goal.status == GoalStatus.completed
         ? CompletedGoalCard(
@@ -264,7 +272,12 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
     final isEdit = widget.existing != null;
     final busy = _submitting;
     return Padding(
-      padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        AppSpace.sectionGap,
+        MediaQuery.of(context).viewInsets.bottom + AppSpace.sectionGap,
+      ),
       // Scrolls once the keyboard and the category field don't both fit.
       child: SingleChildScrollView(
         child: Column(
@@ -306,11 +319,8 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: busy ? null : _submit,
-            child: _submitting ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
-          ),
+          const SizedBox(height: AppSpace.sectionGap),
+          SubmitButton(label: 'Save', busy: busy, onPressed: _submit),
           if (isEdit) ...[
             const SizedBox(height: 12),
             TextButton(

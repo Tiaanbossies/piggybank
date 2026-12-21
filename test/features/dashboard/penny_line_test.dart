@@ -13,7 +13,6 @@ import 'package:piggybank/features/dashboard/providers/penny_provider.dart';
 import 'package:piggybank/features/dashboard/widgets/left_to_spend_hero.dart';
 import 'package:piggybank/features/dashboard/widgets/penny_line.dart';
 import 'package:piggybank/features/transactions/providers/transactions_provider.dart';
-import 'package:piggybank/shared/widgets/hero_metric_card.dart';
 
 final _source = StateProvider<AsyncValue<LeftToSpend>>(
   (ref) => AsyncValue.data(UnderBudget(Decimal.fromInt(500), budgeted: Decimal.fromInt(1000))),
@@ -66,7 +65,8 @@ String _line(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('p
 
 Color? _valueColor(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style?.color;
 
-String _figure(Decimal amount) => HeroMetricCard.wholeRand(formatZAR(amount));
+// The hero shows cents now (master: showCents on the under-budget and over cards).
+String _figure(Decimal amount) => formatZAR(amount);
 
 void main() {
   group('pennyTierFor', () {

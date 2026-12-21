@@ -1,31 +1,25 @@
 #!/usr/bin/env bash
 # Publishes an already-built release APK (see scripts/build_release.sh) to the
-# production server's Tailscale-only download endpoint, so it can be
-# installed on a phone remotely without a USB cable or Play Store listing.
+# Absolute VPS download folder, served by Caddy at
+# https://piggybank.fynboscreative.co.za/downloads/, so the in-app update check
+# can offer it without a USB cable or Play Store listing.
 #
 # Ships two copies on the server:
-#   - piggybank-v<version>.apk   (versioned, kept for history/rollback)
-#   - piggybank-latest.apk       (overwritten each run -- what the phone opens)
-# plus latest.json (version/build/date) alongside them, for a future in-app
-# "update available" check -- not consumed by anything yet.
+#   - piggybank-v<version>+<build>.apk   (versioned, kept for history/rollback)
+#   - piggybank-latest.apk               (overwritten each run)
+# plus latest.json (version/build/date). The backend's GET /api/updates/latest
+# reads latest.json to tell the app a newer build exists.
 #
 # Requires: scripts/build_release.sh already run for this version, and SSH
-# access to mcp@100.121.165.7 (same host as piggybank-backend).
+# access via the `absolute-vps` alias. Publishing is Tiaan's call: run this
+# only with his explicit go-ahead.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-SERVER="mcp@100.121.165.7"
-REMOTE_DIR="~/piggybank-backend/downloads"
-# Plain HTTP on the Tailscale MagicDNS name (falls back to the raw Tailscale
-# IP below), not the fynboscreative.co.za domain -- that domain's public DNS
-# points to an unrelated server (see lib/core/api/api_config.dart's comment
-# on this same fact), so Caddy can never get a TLS cert for it here. Caddy's
-# /downloads site block (piggybank-backend's Caddyfile) matches both
-# addresses. This matches how the app itself already talks to the backend
-# (http://100.121.165.7:8000/api).
-DOWNLOAD_HOST="http://tiaanbossies-h81m-ds2.tail886b94.ts.net/downloads"
-DOWNLOAD_HOST_IP_FALLBACK="http://100.121.165.7/downloads"
+SERVER="absolute-vps"
+REMOTE_DIR="/srv/piggybank-downloads"
+DOWNLOAD_HOST="https://piggybank.fynboscreative.co.za/downloads"
 
 VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
 BUILD_NUMBER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f2)
@@ -39,7 +33,7 @@ fi
 VERSIONED_NAME="piggybank-v${VERSION}+${BUILD_NUMBER}.apk"
 BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-echo "Publishing ${VERSIONED_NAME} (version ${VERSION}, build ${BUILD_NUMBER})..."
+echo "Publishing ${VERSIONED_NAME} (version ${VERSION}, build ${BUILD_NUMBER}) to ${SERVER}:${REMOTE_DIR}..."
 
 ssh "$SERVER" "mkdir -p ${REMOTE_DIR}"
 scp "$APK_PATH" "${SERVER}:${REMOTE_DIR}/${VERSIONED_NAME}"
@@ -54,7 +48,7 @@ ssh "$SERVER" "cat > ${REMOTE_DIR}/latest.json" <<EOF
 EOF
 
 echo
-echo "Done. On the phone (connected to Tailscale), open in a browser:"
+echo "Done. Check on any phone with internet access:"
+echo "  ${DOWNLOAD_HOST}/latest.json"
 echo "  ${DOWNLOAD_HOST}/piggybank-latest.apk"
-echo "  (fallback if MagicDNS doesn't resolve: ${DOWNLOAD_HOST_IP_FALLBACK}/piggybank-latest.apk)"
 echo "Tap the downloaded file to install (enable \"install unknown apps\" for the browser if prompted)."

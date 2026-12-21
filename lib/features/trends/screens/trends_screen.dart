@@ -1,20 +1,24 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
+import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/progress_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../summaries/models/summaries.dart';
 import '../../summaries/providers/summaries_provider.dart';
 import '../../transactions/category_icons.dart';
+import '../../transactions/widgets/transaction_sheet.dart';
 import '../models/month_budget_usage.dart';
 import '../providers/trends_provider.dart';
 
@@ -88,7 +92,7 @@ class _SectionHeading extends StatelessWidget {
       children: [
         Text(title, style: Theme.of(context).textTheme.titleMedium),
         if (subtitle != null)
-          Text(subtitle!, style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
+          Text(subtitle!, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: semantic?.textMuted, fontWeight: FontWeight.w400, letterSpacing: 0)),
       ],
     );
   }
@@ -159,7 +163,7 @@ class _NetWorthTrendHero extends ConsumerWidget {
               icon: Icons.show_chart,
               title: 'No net-worth history yet.',
               hint: 'Your net worth is recorded once a day — check back in a few days.',
-              topPadding: 24,
+              topPadding: AppSpace.sectionGap,
             );
           }
           final sorted = [...snapshots]..sort((a, b) => a.snapshotDate.compareTo(b.snapshotDate));
@@ -206,12 +210,17 @@ class _BudgetAdherenceTrend extends ConsumerWidget {
         error: (err, _) => _errorCard(err, 'Failed to load your budget history'),
         data: (months) {
           if (!months.any((m) => m.hasBudget)) {
-            return const EmptyState(
-              key: ValueKey('empty'),
+            return EmptyState(
+              key: const ValueKey('empty'),
               icon: Icons.account_balance_wallet_outlined,
               title: 'No budgets in the last $trendWindowMonths months.',
-              hint: 'Set a budget on the Budgets tab to start tracking adherence.',
-              topPadding: 24,
+              hint: 'Set a monthly limit for a category and your adherence shows up here.',
+              topPadding: AppSpace.sectionGap,
+              action: ElevatedButton(
+                key: const Key('trends-empty-budget'),
+                onPressed: () => context.go('/plan'),
+                child: const Text('Go to Budgets'),
+              ),
             );
           }
           return Column(
@@ -235,7 +244,7 @@ class _BudgetAdherenceTrend extends ConsumerWidget {
                       child: Row(
                         children: [
                           Expanded(child: Text(month.label, style: Theme.of(context).textTheme.titleMedium)),
-                          Text('No budget set', style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
+                          Text('No budget set', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: semantic?.textMuted, fontWeight: FontWeight.w400, letterSpacing: 0)),
                         ],
                       ),
                     ),
@@ -265,12 +274,17 @@ class _HighCostStatStrip extends ConsumerWidget {
         error: (err, _) => _errorCard(err, 'Failed to load your spending patterns'),
         data: (categories) {
           if (categories.isEmpty) {
-            return const EmptyState(
-              key: ValueKey('empty'),
+            return EmptyState(
+              key: const ValueKey('empty'),
               icon: Icons.pie_chart_outline,
               title: 'No spending recorded this month.',
-              hint: 'Add an expense and your patterns will appear here.',
-              topPadding: 24,
+              hint: 'Add a transaction and your patterns will appear here.',
+              topPadding: AppSpace.sectionGap,
+              action: ElevatedButton(
+                key: const Key('trends-empty-spend-add'),
+                onPressed: () => showTransactionSheet(context),
+                child: const Text('Add a transaction'),
+              ),
             );
           }
           final top = categories.first;
@@ -296,7 +310,7 @@ class _HighCostStatStrip extends ConsumerWidget {
                         label: 'Spent there',
                         value: formatZAR(top.totalAmount),
                         // Spending is ink, not red (J4).
-                        valueStyle: moneyTextStyle(context, fontSize: 18),
+                        valueStyle: _tabularTitle(context),
                       ),
                     ),
                   ],
@@ -315,7 +329,7 @@ class _HighCostStatStrip extends ConsumerWidget {
                       child: _Stat(
                         label: 'Largest single',
                         value: formatZAR(biggestSingle),
-                        valueStyle: moneyTextStyle(context, fontSize: 18),
+                        valueStyle: _tabularTitle(context),
                       ),
                     ),
                   ],
@@ -328,6 +342,11 @@ class _HighCostStatStrip extends ConsumerWidget {
     );
   }
 }
+
+/// Money in a stat tile: the 16 px title role with tabular figures, so the
+/// two money tiles in a row line up digit for digit with their neighbours.
+TextStyle? _tabularTitle(BuildContext context) =>
+    Theme.of(context).textTheme.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.value, this.valueStyle});
@@ -370,12 +389,17 @@ class _RecurringExpensesList extends ConsumerWidget {
             error: (err, _) => _errorCard(err, 'Failed to load your recurring spend'),
             data: (recurring) {
               if (recurring.isEmpty) {
-                return const EmptyState(
-                  key: ValueKey('empty'),
+                return EmptyState(
+                  key: const ValueKey('empty'),
                   icon: Icons.repeat,
                   title: 'Nothing recurring yet.',
                   hint: 'Categories you spend in month after month will show up here.',
-                  topPadding: 24,
+                  topPadding: AppSpace.sectionGap,
+                  action: ElevatedButton(
+                    key: const Key('trends-empty-recurring-add'),
+                    onPressed: () => showTransactionSheet(context),
+                    child: const Text('Add a transaction'),
+                  ),
                 );
               }
               return GroupCard(
@@ -389,10 +413,14 @@ class _RecurringExpensesList extends ConsumerWidget {
                       trailing: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(formatZAR(item.totalAmount), style: moneyTextStyle(context, fontSize: 14)),
+                          MoneyText(item.totalAmount, size: MoneySize.dense),
                           Text(
                             '${formatZAR(item.avgAmount)} avg',
-                            style: TextStyle(color: semantic?.textMuted, fontSize: 12),
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: semantic?.textMuted,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0,
+                            ),
                           ),
                         ],
                       ),

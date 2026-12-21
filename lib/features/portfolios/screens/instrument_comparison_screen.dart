@@ -240,14 +240,12 @@ class _EntryStats {
   late final List<double> dailyReturns;
 }
 
-/// A comparison line's colour: its place in the list on the chart ramp
-/// (visual spec §1.3), picked at render time. The colour the provider
-/// stores on the entry is ignored, so this stays presentation-only (Step 7
-/// mutation log).
+/// A comparison line's colour: its place in the list across the five
+/// `chartSeries` slots, picked at render time so it follows light and dark.
 Color _lineColor(BuildContext context, List<ComparisonEntry> all, ComparisonEntry entry) {
-  final ramp = chartPalette(context.tokens);
+  final series = context.tokens.chartSeries;
   final index = all.indexOf(entry);
-  return ramp[(index < 0 ? 0 : index) % ramp.length];
+  return series[(index < 0 ? 0 : index) % series.length];
 }
 
 String _pct(double v, {int decimals = 1}) => '${(v * 100).toStringAsFixed(decimals)}%';
@@ -303,7 +301,7 @@ class _ComparisonLineChart extends StatelessWidget {
                 if (tooCloseToGridline) return const SizedBox.shrink();
                 return SideTitleWidget(
                   axisSide: meta.axisSide,
-                  child: Text(meta.formattedValue, style: const TextStyle(fontSize: 10)),
+                  child: Text(meta.formattedValue, style: captionStyle(context)),
                 );
               },
             ),
@@ -346,8 +344,8 @@ class _SummaryTab extends StatelessWidget {
     }
     final stats = [for (final e in ready) _EntryStats(e, periodYears, _lineColor(context, entries, e))];
     final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600);
-    Widget money(String v) => Text(v, style: moneyTextStyle(context, fontSize: 13));
+    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
+    Widget money(String v) => Text(v, style: moneyRowStyle(context));
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Card(
@@ -464,8 +462,8 @@ class _Stat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
-        Text(value, style: moneyTextStyle(context, fontSize: 15)),
+        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(value, style: moneyRowStyle(context)),
       ],
     );
   }
@@ -546,7 +544,7 @@ class _CorrelationTab extends StatelessWidget {
                           child: Text(
                             e.ticker,
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600),
+                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
                           ),
                         ),
                     ]),
@@ -556,7 +554,7 @@ class _CorrelationTab extends StatelessWidget {
                           padding: const EdgeInsets.all(8),
                           child: Text(
                             rowEntry.ticker,
-                            style: TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600),
+                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
                           ),
                         ),
                         for (final colEntry in ready)
@@ -571,10 +569,10 @@ class _CorrelationTab extends StatelessWidget {
                               child: Text(
                                 r.toStringAsFixed(2),
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: captionStyle(
+                                  context,
                                   color: isDiagonal ? semantic?.textMuted : textColorFor(r),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
+                                  weight: FontWeight.w600,
                                 ),
                               ),
                             );
@@ -586,7 +584,7 @@ class _CorrelationTab extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Text('Inverse', style: TextStyle(color: semantic?.textMuted, fontSize: 11)),
+                  Text('Inverse', style: captionStyle(context, color: semantic?.textMuted)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Container(
@@ -598,7 +596,7 @@ class _CorrelationTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('Aligned', style: TextStyle(color: semantic?.textMuted, fontSize: 11)),
+                  Text('Aligned', style: captionStyle(context, color: semantic?.textMuted)),
                 ],
               ),
             ],

@@ -15,11 +15,27 @@ import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/icon_chip.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../accounts/providers/accounts_provider.dart';
+import '../../budgets/providers/budgets_provider.dart';
+import '../../summaries/providers/summaries_provider.dart';
 import '../../transactions/models/transaction.dart';
+import '../../transactions/providers/quick_add_providers.dart';
 import '../../transactions/providers/transactions_provider.dart';
 import '../models/import_job.dart';
 import '../models/ocr_result.dart';
 import '../providers/imports_provider.dart';
+
+/// Refreshes everything an imported or scanned transaction shows up in,
+/// including Home's "Left to spend", which is computed from budget progress
+/// rather than from spend. Mirrors `_refreshAfterWrite` in transaction_sheet.dart.
+void refreshAfterTransactionWrite(WidgetRef ref) {
+  ref
+    ..invalidate(transactionsProvider)
+    ..invalidate(recentTransactionsProvider)
+    ..invalidate(todaySpendProvider)
+    ..invalidate(cashflowProvider)
+    ..invalidate(categoryUsageProvider)
+    ..invalidate(currentMonthBudgetProgressProvider);
+}
 
 /// CSV import wizard + Scan Receipt, per DESIGN.md's "What's still not
 /// covered" note: both are "resolved but undesigned" — built here in the
@@ -132,8 +148,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
         _csvStep = 2;
       });
       ref.invalidate(importHistoryProvider);
-      ref.invalidate(transactionsProvider);
-      ref.invalidate(recentTransactionsProvider);
+      refreshAfterTransactionWrite(ref);
     } on ApiError catch (e) {
       setState(() => _uploadError = e.message);
     } finally {
@@ -212,6 +227,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
             transactionDate: _ocrDate,
             description: _ocrDescriptionController.text.trim().isEmpty ? null : _ocrDescriptionController.text.trim(),
           );
+      refreshAfterTransactionWrite(ref);
       setState(() {
         _ocrResult = null;
         _ocrAmountController.clear();
@@ -431,7 +447,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Preview',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Card(
@@ -446,13 +462,13 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                       columns: [
                         for (final header in _csvPreviewRows!.first)
                           DataColumn(
-                              label: Text(header, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                              label: Text(header, style: captionStyle(context, weight: FontWeight.w700))),
                       ],
                       rows: [
                         for (final row in _csvPreviewRows!.skip(1))
                           DataRow(cells: [
                             for (var i = 0; i < _csvPreviewRows!.first.length; i++)
-                              DataCell(Text(i < row.length ? row[i] : '', style: const TextStyle(fontSize: 11))),
+                              DataCell(Text(i < row.length ? row[i] : '', style: captionStyle(context))),
                           ]),
                       ],
                     ),
@@ -563,9 +579,9 @@ class _CsvStepIndicator extends StatelessWidget {
               child: Text(
                 '${i + 1}  ${_labels[i]}',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                style: captionStyle(
+                  context,
+                  weight: FontWeight.w700,
                   color: i <= step ? colorScheme.onPrimary : semantic?.textMuted,
                 ),
               ),
@@ -608,25 +624,6 @@ class _ResultCard extends ConsumerStatefulWidget {
 }
 
 class _ResultCardState extends ConsumerState<_ResultCard> {
-  bool _normalizing = false;
-  String? _normalizeMsg;
-
-  Future<void> _normalize() async {
-    setState(() {
-      _normalizing = true;
-      _normalizeMsg = null;
-    });
-    try {
-      final res = await ref.read(importsApiProvider).normalizeCategories(widget.job.id);
-      setState(() =>
-          _normalizeMsg = 'AI normalized ${res['normalized']} descriptions → ${res['rules_added']} rules added.');
-    } on ApiError catch (e) {
-      setState(() => _normalizeMsg = e.message);
-    } finally {
-      if (mounted) setState(() => _normalizing = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
@@ -654,18 +651,9 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
               const SizedBox(height: 8),
               Text(
                 'Bank balance (last row)',
-                style: TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted, fontSize: 12),
+                style: captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted),
               ),
-              Text(formatZAR(job.importedBalance), style: moneyTextStyle(context, fontSize: 24)),
-            ],
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _normalizing ? null : _normalize,
-              child: Text(_normalizing ? 'Normalizing...' : 'Normalize with AI'),
-            ),
-            if (_normalizeMsg != null) ...[
-              const SizedBox(height: 8),
-              Text(_normalizeMsg!),
+              Text(formatZAR(job.importedBalance), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ],
         ),
@@ -678,8 +666,7 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
 /// (see `backend/app/imports/router.py`). Falls back to the raw string if it
 /// doesn't decode as expected, rather than crashing the result screen.
 List<Widget> _buildRowErrors(BuildContext context, String errorMessage) {
-  final mutedStyle =
-      TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted, fontSize: 12);
+  final mutedStyle = captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted);
   List<String> lines;
   try {
     final decoded = jsonDecode(errorMessage) as List<dynamic>;
@@ -695,7 +682,7 @@ List<Widget> _buildRowErrors(BuildContext context, String errorMessage) {
     const SizedBox(height: 4),
     ...lines.map((line) => Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: Text(line, style: const TextStyle(fontSize: 13)),
+          child: Text(line, style: Theme.of(context).textTheme.bodyMedium),
         )),
   ];
 }

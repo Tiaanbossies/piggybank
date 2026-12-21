@@ -21,6 +21,12 @@ Future<bool> tryConnectionFallback(
   if (fallbackBaseUrl == null || err.response != null || err.requestOptions.extra['_fallbackTried'] == true) {
     return false;
   }
+  // The request reached the server and may still be running: re-sending would duplicate it. A cancel was asked for: never re-send.
+  if (err.type == DioExceptionType.sendTimeout ||
+      err.type == DioExceptionType.receiveTimeout ||
+      err.type == DioExceptionType.cancel) {
+    return false;
+  }
   try {
     final retryOptions = err.requestOptions;
     retryOptions.baseUrl = fallbackBaseUrl;
@@ -95,7 +101,12 @@ class ApiClient {
   }
 
   Future<void> _onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (await tryConnectionFallback(dio, err, handler, fallbackBaseUrl)) return;
+    // Only idempotent reads may replay against the fallback; a write must never be sent twice.
+    const idempotent = {'GET', 'HEAD'};
+    if (idempotent.contains(err.requestOptions.method.toUpperCase()) &&
+        await tryConnectionFallback(dio, err, handler, fallbackBaseUrl)) {
+      return;
+    }
 
     if (err.response?.statusCode == 403) {
       final apiError = ApiError.fromResponse(403, err.response?.data);
@@ -111,7 +122,13 @@ class ApiClient {
     }
 
     _refreshInFlight ??= _refreshAccessToken().whenComplete(() => _refreshInFlight = null);
-    final refreshed = await _refreshInFlight!;
+    final bool refreshed;
+    try {
+      refreshed = await _refreshInFlight!;
+    } on ApiError {
+      // Refresh couldn't reach the server: surface the 401, don't end the session.
+      return handler.next(err);
+    }
 
     if (!refreshed) {
       _onSessionExpired();
@@ -136,7 +153,10 @@ class ApiClient {
   static ApiError errorFrom(DioException e) {
     final statusCode = e.response?.statusCode;
     if (statusCode == null) {
-      return const ApiError(statusCode: 0, message: 'Network error. Check your connection and try again.');
+      final timedOut = e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout;
+      return ApiError.network(timedOut: timedOut);
     }
     return ApiError.fromResponse(statusCode, e.response?.data);
   }

@@ -177,7 +177,7 @@ void main() {
       await tester.tap(find.text('Remove PIN'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Turn on biometric unlock before removing'), findsOneWidget);
+      expect(find.textContaining('Turn on biometrics before removing'), findsOneWidget);
       // No password dialog should have appeared.
       expect(find.text('Current password'), findsNothing);
     });

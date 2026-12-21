@@ -31,7 +31,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   Future<void> _toggleBiometric(bool enabled) async {
     setState(() => _error = null);
     if (!enabled && !_hasPin) {
-      setState(() => _error = 'Set a PIN before turning off biometric unlock — the app must always have a working unlock method.');
+      setState(() => _error = 'Set a PIN before turning off biometrics. Piggybank must always have a way to open.');
       return;
     }
     await ref.read(biometricPreferenceProvider.notifier).setEnabled(enabled);
@@ -43,7 +43,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     final biometricEnabled = ref.read(biometricPreferenceProvider);
     final deviceSupported = await ref.read(localAuthProvider).isDeviceSupported();
     if (!biometricEnabled || !deviceSupported) {
-      setState(() => _error = 'Turn on biometric unlock before removing your PIN — the app must always have a working unlock method.');
+      setState(() => _error = 'Turn on biometrics before removing your PIN. Piggybank must always have a way to open.');
       return;
     }
     if (!mounted) return;
@@ -153,7 +153,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               children: [
                 GroupRow(
                   leadingIcon: Icons.fingerprint,
-                  title: 'Biometric unlock',
+                  title: 'Open with biometrics',
                   subtitle: 'Use Face ID or Fingerprint',
                   trailing: AppSwitch(
                     value: biometricEnabled,

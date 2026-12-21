@@ -1,20 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/spring_swipe.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/mascot_moment.dart';
+import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/swipe_background.dart';
 import '../../accounts/models/account.dart';
 import '../../accounts/providers/accounts_provider.dart';
+import '../../budgets/providers/budgets_provider.dart';
 import '../../portfolios/providers/portfolios_provider.dart';
-import '../../transactions/providers/transactions_provider.dart' show commonCategories;
+import '../../summaries/providers/summaries_provider.dart';
+import '../../transactions/providers/transactions_provider.dart' show commonCategories, recentTransactionsProvider, todaySpendProvider;
+import '../../transactions/widgets/transaction_sheet.dart';
 import '../data/detection_api.dart';
+import '../models/bank_display_name.dart';
 import '../models/detected_event.dart';
 import '../providers/detection_provider.dart';
 
@@ -94,7 +103,15 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
       }
     }
     if (failure != null) messenger.showSnackBar(SnackBar(content: Text(failure)));
-    if (sent > 0) container.invalidate(pendingEventsProvider);
+    if (sent > 0) {
+      container
+        ..invalidate(pendingEventsProvider)
+        // A confirmed item becomes a transaction, so Home's figures move too.
+        ..invalidate(recentTransactionsProvider)
+        ..invalidate(todaySpendProvider)
+        ..invalidate(cashflowProvider)
+        ..invalidate(currentMonthBudgetProgressProvider);
+    }
   }
 
   Future<void> _sendConfirm(DetectionApi api, DetectedEvent event, _ConfirmResult result) => api.confirmEvent(
@@ -130,6 +147,26 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
       message: 'Confirmed ${ready.length}',
       commit: (api, e) => _sendConfirm(api, e, results[e.id]!),
     );
+  }
+
+  /// Asks before filing a whole list at once, so one tap can't confirm
+  /// several items nobody has looked at. The Undo window still applies after.
+  Future<void> _confirmAllAfterCheck(List<(DetectedEvent, _ConfirmResult)> ready) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('review-confirm-all-dialog'),
+        title: Text('Confirm ${ready.length} items?'),
+        content: const Text(
+          'Each one is filed under the category Penny suggested. You can still undo for a few seconds after.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Confirm all')),
+        ],
+      ),
+    );
+    if (yes == true) _confirmAll(ready);
   }
 
   void _discard(DetectedEvent event) {
@@ -174,19 +211,22 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'All caught up',
+                        'All caught up for now.',
                         key: const Key('review-all-caught-up'),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ],
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpace.s32),
-                      child: Text(
-                        'Nothing waiting for review. New suggestions from your allowlisted apps and '
-                        'connected Gmail account will show up here.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.tokens.muted),
+                    EmptyState(
+                      icon: Icons.fact_check_outlined,
+                      title: 'Nothing waiting for review.',
+                      hint: 'New suggestions from your allowlisted apps and connected Gmail account will show up here.',
+                      topPadding: AppSpace.s32,
+                      // Nothing else on this screen is primary, so this is the one.
+                      action: ElevatedButton(
+                        key: const Key('review-empty-add'),
+                        onPressed: () => showTransactionSheet(context),
+                        child: const Text('Add a transaction'),
                       ),
                     ),
                   ],
@@ -208,7 +248,10 @@ class _PendingReviewScreenState extends ConsumerState<PendingReviewScreen> {
                         key: const Key('review-confirm-all'),
                         icon: const Icon(Icons.done_all),
                         label: Text('Confirm all ${ready.length}'),
-                        onPressed: () => _confirmAll(ready),
+                        onPressed: () {
+                          unawaited(AppHaptics.light());
+                          unawaited(_confirmAllAfterCheck(ready));
+                        },
                       ),
                     );
                   }
@@ -312,7 +355,7 @@ class _EventCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppSpace.s8),
                   Expanded(
-                    child: Text(event.sourceRef, style: text.titleSmall, overflow: TextOverflow.ellipsis),
+                    child: Text(bankDisplayName(event.sourceRef), style: text.titleSmall, overflow: TextOverflow.ellipsis),
                   ),
                   if (extracted?['amount'] != null)
                     Text(
@@ -331,7 +374,7 @@ class _EventCard extends ConsumerWidget {
               const SizedBox(height: AppSpace.s8),
               if (isSkippedInvalid)
                 Text(
-                  event.errorReason ?? 'Could not extract a financial event from this item.',
+                  event.errorReason ?? 'Could not read a transaction from this item.',
                   style: text.bodySmall?.copyWith(color: t.muted),
                 )
               else if (extracted != null)
@@ -339,8 +382,8 @@ class _EventCard extends ConsumerWidget {
                   spacing: AppSpace.s16,
                   runSpacing: AppSpace.s4,
                   children: [
-                    _Field('Kind', event.eventKind ?? '—'),
-                    if (extracted['date'] != null) _Field('Date', extracted['date'].toString()),
+                    _Field('Type', _kindLabel(event.eventKind)),
+                    if (extracted['date'] != null) _Field('Date', _dateLabel(extracted['date'].toString())),
                     if (extracted['ticker'] != null) _Field('Ticker', extracted['ticker'].toString()),
                     if (extracted['description'] != null) _Field('Description', extracted['description'].toString()),
                   ],
@@ -369,7 +412,12 @@ class _EventCard extends ConsumerWidget {
                   const SizedBox(width: AppSpace.s8),
                   if (!isSkippedInvalid)
                     ElevatedButton(
-                      onPressed: oneTap != null ? () => onConfirm(oneTap) : () => _openSheet(context),
+                      onPressed: oneTap != null
+                          ? () {
+                              unawaited(AppHaptics.light());
+                              onConfirm(oneTap);
+                            }
+                          : () => _openSheet(context),
                       child: const Text('Confirm'),
                     ),
                 ],
@@ -392,13 +440,13 @@ class _CategoryPill extends StatelessWidget {
     final t = context.tokens;
     return Container(
       key: const Key('review-category-pill'),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s4),
       decoration: BoxDecoration(color: t.primaryContainer, borderRadius: AppRadius.pillAll),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.sell_outlined, size: 16, color: t.onPrimaryContainer),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.s4),
           Flexible(
             child: Text(
               label,
@@ -409,6 +457,16 @@ class _CategoryPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "transaction" reads as "Transaction"; the backend's kind words are lower-case.
+String _kindLabel(String? kind) => (kind == null || kind.isEmpty) ? '—' : kind[0].toUpperCase() + kind.substring(1);
+
+/// "2026-12-18" reads as "18 Dec 2026" (or "Today" / "Yesterday"); anything
+/// that does not parse is shown as the backend sent it.
+String _dateLabel(String raw) {
+  final parsed = DateTime.tryParse(raw);
+  return parsed == null ? raw : dayLabel(parsed);
 }
 
 class _Field extends StatelessWidget {
@@ -513,7 +571,7 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
     final kind = widget.event.eventKind;
     if (kind == 'transaction') {
       if (_categoryController.text.trim().isEmpty) {
-        setState(() => _error = 'Choose a category — the extraction never proposes one.');
+        setState(() => _error = 'Choose a category — the reading never proposes one.');
         return;
       }
       Navigator.of(context).pop(_ConfirmResult(

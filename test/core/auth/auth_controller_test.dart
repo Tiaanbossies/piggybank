@@ -76,6 +76,8 @@ void main() {
       when(() => mockSecureStorage.readBiometricRefreshToken()).thenAnswer((_) async => null);
       when(() => mockSecureStorage.clearBiometricRefreshToken()).thenAnswer((_) async {});
       when(() => mockSecureStorage.writeBiometricRefreshToken(any())).thenAnswer((_) async {});
+      // Default: one fingerprint enrolled, so the existing lock tests still lock.
+      when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.fingerprint]);
 
       // Default: nothing required, so existing login/register/restore tests
       // (which don't assert on consentsRequired) keep passing unchanged.
@@ -212,6 +214,24 @@ void main() {
         expect(controller.state.locked, true);
       });
 
+      test('restoreSession with no signal keeps the stored refresh token (F9)', () async {
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => 'valid_refresh_token');
+        when(() => mockAuthApi.refresh('valid_refresh_token'))
+            .thenThrow(const ApiError(statusCode: 0, message: 'Network error'));
+
+        final controller = AuthController(
+          authApi: mockAuthApi,
+          secureStorage: mockSecureStorage,
+          localAuth: mockLocalAuth,
+          onboardingStore: mockOnboardingStore,
+        );
+
+        await Future.delayed(const Duration(milliseconds: 100));
+
+        expect(controller.state.isAuthenticated, false);
+        verifyNever(() => mockSecureStorage.clearRefreshToken());
+      });
+
       test('restoreSession with no refresh token remains unauthenticated', () async {
         when(() => mockSecureStorage.readRefreshToken())
             .thenAnswer((_) async => null);
@@ -236,7 +256,7 @@ void main() {
 
         when(() => mockLocalAuth.canCheckBiometrics).thenAnswer((_) async => true);
         when(() => mockLocalAuth.authenticate(
-          localizedReason: 'Unlock Piggybank',
+          localizedReason: 'Open Piggybank',
           options: any(named: 'options'),
         )).thenAnswer((_) async => true);
 
@@ -316,6 +336,70 @@ void main() {
       });
     });
 
+    group('lock on relaunch', () {
+      const tokenPair = TokenPair(accessToken: 'access', refreshToken: 'refresh');
+
+      /// Restores a stored session for [user] and waits for the controller to settle.
+      Future<AuthController> restoredWith({required User user, required bool biometricPreferred}) async {
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => 'refresh');
+        when(() => mockAuthApi.refresh('refresh')).thenAnswer((_) async => tokenPair);
+        when(() => mockSecureStorage.writeRefreshToken(any())).thenAnswer((_) async {});
+        when(() => mockAuthApi.me('access')).thenAnswer((_) async => user);
+        final controller = AuthController(
+          authApi: mockAuthApi,
+          secureStorage: mockSecureStorage,
+          localAuth: mockLocalAuth,
+          onboardingStore: mockOnboardingStore,
+          biometricPreferred: () => biometricPreferred,
+        );
+        for (var i = 0; i < 20 && !controller.state.isAuthenticated; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        return controller;
+      }
+
+      test('no biometric enrolled and no PIN: opens unlocked instead of a dead-end lock', () async {
+        when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => []);
+
+        final controller = await restoredWith(user: FakeUser(), biometricPreferred: true);
+
+        expect(controller.state.isAuthenticated, true);
+        expect(controller.state.locked, false);
+      });
+
+      test('no biometric enrolled but a PIN is set: locked, so the PIN can unlock it', () async {
+        when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => []);
+
+        final controller = await restoredWith(user: FakeUserWithPin(), biometricPreferred: true);
+
+        expect(controller.state.locked, true);
+      });
+
+      test('biometric enrolled and switched on: locked', () async {
+        final controller = await restoredWith(user: FakeUser(), biometricPreferred: true);
+
+        expect(controller.state.locked, true);
+      });
+
+      test('biometric enrolled but switched off, no PIN: opens unlocked', () async {
+        final controller = await restoredWith(user: FakeUser(), biometricPreferred: false);
+
+        expect(controller.state.locked, false);
+      });
+
+      test('unlockWithBiometrics does not prompt when nothing is enrolled', () async {
+        when(() => mockLocalAuth.getAvailableBiometrics()).thenAnswer((_) async => []);
+
+        final result = await authController.unlockWithBiometrics();
+
+        expect(result, false);
+        verifyNever(() => mockLocalAuth.authenticate(
+              localizedReason: any(named: 'localizedReason'),
+              options: any(named: 'options'),
+            ));
+      });
+    });
+
     group('lockApp', () {
       test('sets the lock flag when authenticated', () async {
         const email = 'test@example.com';
@@ -327,15 +411,15 @@ void main() {
         await authController.login(email: email, password: password);
         expect(authController.state.locked, false);
 
-        authController.lockApp();
+        await authController.lockApp();
 
         expect(authController.state.locked, true);
       });
 
-      test('is a no-op when not authenticated', () {
+      test('is a no-op when not authenticated', () async {
         expect(authController.state.isAuthenticated, false);
 
-        authController.lockApp();
+        await authController.lockApp();
 
         expect(authController.state.locked, false);
       });

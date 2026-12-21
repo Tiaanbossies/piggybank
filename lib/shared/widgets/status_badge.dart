@@ -22,7 +22,7 @@ class StatusBadge extends StatelessWidget {
       ImportStatus.pending => (t.muted, t.sunk),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s4),
       decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
       child: Text(status.name.toUpperCase(), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg)),
     );

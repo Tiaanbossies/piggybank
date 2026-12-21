@@ -5,6 +5,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_banner.dart';
 import '../models/detected_event.dart';
 import '../providers/detection_provider.dart';
+import '../screens/detection_settings_screen.dart';
 import '../screens/pending_review_screen.dart';
 import '../services/detection_setup_service.dart';
 
@@ -48,26 +49,59 @@ class ReviewBanner extends ConsumerWidget {
   }
 }
 
-/// "Capture is off": detection is set up but Android has notification
-/// access turned off, so bank notifications go nowhere. A sideloaded
-/// reinstall does this, and Android 13 then blocks the toggle as a
-/// restricted setting, so the message names that unlock step too. Not
-/// dismissible: a silent capture gap is what this exists to stop.
+/// "Capture is off": detection is set up but bank notifications go nowhere.
+/// Either access is off (a sideloaded reinstall does this, and Android 13
+/// only offers "Allow restricted settings" after one blocked attempt, so the
+/// message says to try first), or access is on but Android has unbound the
+/// listener. Not dismissible: a silent capture gap is what this exists to stop.
 class NotificationAccessBanner extends ConsumerWidget {
   const NotificationAccessBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(notificationAccessMissingProvider).valueOrNull != true) return const SizedBox.shrink();
+    final message = switch (ref.watch(captureProblemProvider).valueOrNull) {
+      CaptureProblem.accessOff => "Bank notifications aren't being captured. Turn on notification access. "
+          'If it says Restricted, open App info > ⋮ > Allow restricted settings, then try again',
+      CaptureProblem.notConnected => "Notification access is on, but capture isn't running. "
+          'Turn Piggybank off and on again in notification access',
+      _ => null,
+    };
+    if (message == null) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
       child: AppBanner(
         key: const Key('notification-access-banner'),
         icon: Icons.notifications_off_outlined,
-        message: "Bank notifications aren't being captured. Open App info > ⋮ > "
-            'Allow restricted settings, then turn on notification access',
+        message: message,
         onTap: () => ref.read(notificationListenerChannelProvider).openSystemSettings(),
+      ),
+    );
+  }
+}
+
+/// "SMS isn't being read": a messaging app (Messages, WhatsApp...) is a
+/// source but no sender is ticked for it, so the sender filter drops all of
+/// its notifications. Existing users hit this on upgrading to 1.0.11, and
+/// before it only a Settings subtitle said so (founder review F11).
+class MessagingSendersBanner extends ConsumerWidget {
+  const MessagingSendersBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final apps = ref.watch(messagingAppsWithoutSendersProvider).valueOrNull ?? const [];
+    if (apps.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
+      child: AppBanner(
+        key: const Key('messaging-senders-banner'),
+        icon: Icons.sms_failed_outlined,
+        message: "${apps.join(', ')}: no bank senders ticked, so nothing is read. Tap to choose your bank's senders",
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DetectionSettingsScreen()));
+          if (context.mounted) ref.invalidate(messagingAppsWithoutSendersProvider);
+        },
       ),
     );
   }

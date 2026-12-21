@@ -18,7 +18,7 @@ void main() {
 
   setUp(() {
     mockApi = _MockPortfoliosApi();
-    when(() => mockApi.tickerLookup(any())).thenAnswer((_) async => null);
+    when(() => mockApi.tickerLookup(any(), cancelToken: any(named: 'cancelToken'))).thenAnswer((_) async => null);
   });
 
   Future<void> pumpScreen(WidgetTester tester) async {
@@ -33,7 +33,8 @@ void main() {
 
   group('Enter-to-submit', () {
     testWidgets('pressing Enter on a manually typed ticker adds it', (tester) async {
-      when(() => mockApi.tickerHistory(any(), period: any(named: 'period'))).thenAnswer((_) async => _history('MSFT'));
+      when(() => mockApi.tickerHistory(any(), period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
+          .thenAnswer((_) async => _history('MSFT'));
 
       await pumpScreen(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Ticker'), 'msft');
@@ -42,13 +43,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.textContaining('MSFT'), findsWidgets);
-      verify(() => mockApi.tickerHistory('MSFT', period: any(named: 'period'))).called(1);
+      verify(() => mockApi.tickerHistory('MSFT', period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
+          .called(1);
     });
   });
 
   group('Failed ticker lookup', () {
     testWidgets('shows the error via a SnackBar and marks the chip with a warning', (tester) async {
-      when(() => mockApi.tickerHistory(any(), period: any(named: 'period')))
+      when(() => mockApi.tickerHistory(any(), period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
           .thenThrow(const ApiError(statusCode: 404, message: 'Ticker not found.'));
 
       await pumpScreen(tester);
@@ -64,7 +66,7 @@ void main() {
 
   group('Max entries cap', () {
     testWidgets('the Add button disables once 5 tickers are added', (tester) async {
-      when(() => mockApi.tickerHistory(any(), period: any(named: 'period')))
+      when(() => mockApi.tickerHistory(any(), period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
           .thenAnswer((invocation) async => _history(invocation.positionalArguments.first as String));
 
       await pumpScreen(tester);

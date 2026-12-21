@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
@@ -8,10 +10,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/container_transform.dart';
 import '../../../shared/motion/count_up_text.dart';
+import '../../../shared/motion/press_scale.dart';
 import '../../../shared/motion/stagger_in.dart';
 import '../../../shared/widgets/app_banner.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -28,9 +32,12 @@ import '../../budgets/models/budget.dart';
 import '../../budgets/providers/budgets_provider.dart';
 import '../../calculators/screens/calculators_screen.dart';
 import '../../detection/providers/detection_provider.dart';
+import '../../detection/screens/detection_settings_screen.dart';
 import '../../detection/widgets/review_banner.dart';
 import '../../goals/models/goal.dart';
 import '../../goals/providers/goals_provider.dart';
+import '../../imports/providers/imports_provider.dart';
+import '../../imports/screens/imports_screen.dart';
 import '../../networth/screens/net_worth_screen.dart';
 import '../../notifications/screens/notifications_inbox_screen.dart';
 import '../../plan/screens/plan_screen.dart';
@@ -84,8 +91,10 @@ class DashboardScreen extends ConsumerWidget {
             primary: true,
             padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.fabInset),
             children: const [
+              _FirstRunCard(),
               _UpdateBanner(),
               NotificationAccessBanner(),
+              MessagingSendersBanner(),
               ReviewBanner(),
               // Penny sits above the hero's single number (Penny First).
               PennyLineStrip(),
@@ -110,6 +119,50 @@ class DashboardScreen extends ConsumerWidget {
           label: 'Add',
           onPressed: () => showTransactionSheet(context),
         ),
+      ),
+    );
+  }
+}
+
+/// First-run card (EMU-1): shown only while the account has no transactions
+/// and no imports. Hidden while either is loading or failed, so an error
+/// never puts a set-up prompt in front of an existing user.
+class _FirstRunCard extends ConsumerWidget {
+  const _FirstRunCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final noTransactions = ref.watch(recentTransactionsProvider).valueOrNull?.items.isEmpty ?? false;
+    final noImports = ref.watch(importHistoryProvider).valueOrNull?.isEmpty ?? false;
+    if (!noTransactions || !noImports) return const SizedBox.shrink();
+
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      key: const Key('home-first-run'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sectionGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Get started', style: text.titleMedium),
+          const SizedBox(height: AppSpace.s4),
+          Text('Bring in your transactions, or let Penny pick them up as they happen.', style: text.bodyMedium),
+          const SizedBox(height: AppSpace.s12),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportsScreen())),
+                child: const Text('Import a statement'),
+              ),
+              OutlinedButton(
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DetectionSettingsScreen())),
+                child: const Text('Switch on bank notifications'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -227,7 +280,7 @@ class _SavingsCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: text.titleSmall?.copyWith(color: overview.targetMet ? t.positive : t.ink)),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.s4),
                 Text(subtitle, style: text.bodySmall?.copyWith(color: t.muted)),
               ],
             ),
@@ -421,14 +474,17 @@ class _OpensPlan extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
-      key: const Key('needs-attention'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        ref.read(planSegmentProvider.notifier).state = segment;
-        context.go('/plan');
-      },
-      child: child,
+    return PressScale(
+      child: GestureDetector(
+        key: const Key('needs-attention'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          unawaited(AppHaptics.selection());
+          ref.read(planSegmentProvider.notifier).state = segment;
+          context.go('/plan');
+        },
+        child: child,
+      ),
     );
   }
 }
@@ -471,11 +527,18 @@ class _RecentTransactionsPreview extends ConsumerWidget {
             ),
             data: (page) {
               if (page.items.isEmpty) {
-                return const EmptyState(
-                  key: ValueKey('empty'),
+                // Secondary, not primary: Home's Add button is already the
+                // view's one primary action (acceptance: one primary per view).
+                return EmptyState(
+                  key: const ValueKey('empty'),
                   icon: Icons.receipt_long_outlined,
                   title: 'No transactions yet.',
-                  topPadding: 24,
+                  topPadding: AppSpace.sectionGap,
+                  action: OutlinedButton(
+                    key: const Key('home-empty-add'),
+                    onPressed: () => showTransactionSheet(context),
+                    child: const Text('Add a transaction'),
+                  ),
                 );
               }
               return GroupCard(
