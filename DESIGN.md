@@ -1,4 +1,7 @@
-# Piggybank — Mobile Design Direction
+# Piggybank — Canonical Design System (`DESIGN.md`)
+**Status:** FROZEN — v2.0 (Ledger Pocket 2.0) · **Date:** 2026-12-21
+**Supersedes:** All Phase 0 written specs, the 2026-08-16 mockup notes, and the exploratory Stitch brief (`docs/stitch-design-brief.md` is reference-only, never canonical).
+**Change Rule:** Any change to tokens, typography, ZAR formatting, or brand rules requires a new `DEC-###` entry marked `Status: LOCKED` in `04_Projects/piggybank-redesign/DECISIONS.md`.
 
 ## Brand Constitution (locked for Ledger Pocket 2.0)
 
