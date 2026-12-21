@@ -223,8 +223,8 @@ OS reduced-motion setting**. Reusable pieces live in `lib/shared/motion/`.
   - **Sleeping:** beside "Quiet day so far".
   - **Welcoming:** on the empty Transactions, Goals and Savings screens, and on login, lock and onboarding.
   - A pop plays at most once a day per kind.
-  - **Penny is never at rest on Home.** Only the sleeping and savings-target moments appear there.
-  - **Never on over-budget, missed-target or error states.**
+  - **Penny on Home (2026-12, Penny First):** Penny's one line sits above the Left to spend hero in every tier, including over budget, with the pose and copy pinned per tier (`penny_provider.dart`). This supersedes the 2026-10 "never at rest on Home" and "never on over-budget" rules. Her pose stays static: one fade-in, no loop.
+  - **Never on missed-target or error states.**
 - **2026-10 additions** (spec §1.7, §1.8, §5):
   - Springs for press, settle and pop. Pop is mascot-only, with overshoot capped at 6 %.
   - A 30 ms stagger on first list load, after skeletons (`skeletonizer`).

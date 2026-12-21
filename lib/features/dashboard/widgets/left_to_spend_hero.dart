@@ -171,8 +171,10 @@ class _OverBudgetCard extends StatelessWidget {
             const SizedBox(height: AppSpace.s8),
             Text(
               figure,
+              // Penny First: over is the one state where the number is scarlet
+              // (the danger token), so the figure and Penny's copy agree.
               style: text.displaySmall?.copyWith(
-                color: t.onDangerContainer,
+                color: t.danger,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

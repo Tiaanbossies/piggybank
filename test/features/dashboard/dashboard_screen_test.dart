@@ -335,8 +335,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(HeroMetricCard), findsNothing);
-      // No mascot on bad news, not even the quiet-day one (spec §3.3).
-      expect(find.byType(MascotMoment), findsNothing);
+      // Penny First: over budget shows Penny's over-tier line above the card,
+      // which supersedes the old "no mascot on bad news" rule (spec §3.3).
+      expect(find.byKey(const Key('penny-line')), findsOneWidget);
+      expect(find.byType(MascotMoment), findsOneWidget);
     });
 
     testWidgets('nothing spent today shows a quiet day', (tester) async {
@@ -600,14 +602,21 @@ void main() {
       expect(top(tester, find.byKey(const Key('home-savings'))) - hero.bottom, AppSpace.sectionGap);
     });
 
-    testWidgets('no Penny on Home when neither moment applies', (tester) async {
+    testWidgets('Penny sits above the hero on Home when no other moment applies', (tester) async {
+      // Penny First: Penny is on Home in every tier, superseding the older
+      // "never at rest on Home" rule (DESIGN.md). Copy and tier are unit-tested
+      // in penny_line_test.dart.
       _useTallView(tester);
       stubFullHome(today: [_transaction(id: 'd1', category: 'Coffee', amount: 38.5)]);
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      expect(find.byType(MascotMoment), findsNothing);
-      expect(find.byType(PennyImage), findsNothing);
+      expect(find.byKey(const Key('penny-line')), findsOneWidget);
+      expect(find.byType(PennyImage), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('penny-line'))).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(LeftToSpendHero)).dy),
+      );
     });
 
     testWidgets('the hero shows how much of the month is spent as a pill bar', (tester) async {

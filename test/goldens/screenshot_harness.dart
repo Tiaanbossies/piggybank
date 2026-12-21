@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
@@ -25,6 +26,7 @@ import 'package:piggybank/core/router/app_shell.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
 import 'package:piggybank/core/theme/shared_preferences_provider.dart';
 import 'package:piggybank/features/chatbot/screens/chatbot_screen.dart';
+import 'package:piggybank/features/dashboard/providers/penny_provider.dart';
 import 'package:piggybank/features/dashboard/screens/dashboard_screen.dart';
 import 'package:piggybank/features/plan/screens/plan_screen.dart';
 import 'package:piggybank/features/portfolios/screens/invest_screen.dart';
@@ -348,6 +350,8 @@ List<Override> _overrides(SharedPreferences prefs, DateTime now) => [
       sharedPreferencesProvider.overrideWithValue(prefs),
       apiClientProvider.overrideWithValue(sampleApiClient(now)),
       authControllerProvider.overrideWith((ref) => _SampleAuth()),
+      // Penny picks its copy at random; seed it so the Home golden is stable.
+      pennyRandomProvider.overrideWithValue(Random(1)),
     ];
 
 GoRouter _shellRouter(String initialLocation) => GoRouter(

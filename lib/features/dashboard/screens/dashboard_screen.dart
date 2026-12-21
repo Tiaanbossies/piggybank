@@ -43,6 +43,7 @@ import '../../transactions/widgets/transaction_sheet.dart';
 import '../../updates/models/latest_release.dart';
 import '../../updates/providers/updates_provider.dart';
 import '../widgets/left_to_spend_hero.dart';
+import '../widgets/penny_line.dart';
 
 /// Fixed v1 layout per DESIGN.md § Dashboard/Home: hero net-worth card,
 /// compact stat strip, one progress card, recent-transactions preview.
@@ -86,6 +87,8 @@ class DashboardScreen extends ConsumerWidget {
               _UpdateBanner(),
               NotificationAccessBanner(),
               ReviewBanner(),
+              // Penny sits above the hero's single number (Penny First).
+              PennyLineStrip(),
               LeftToSpendHero(),
               SizedBox(height: AppSpace.sectionGap),
               _SavingsCard(),
