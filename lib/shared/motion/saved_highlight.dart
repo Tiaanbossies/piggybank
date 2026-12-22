@@ -13,9 +13,11 @@ final savedRowProvider = StateProvider<SavedRow?>((ref) => null);
 
 /// Called by a sheet after a successful save, before it closes. The light
 /// tap is the save's confirmation (visual spec M8), for every sheet.
-void markSaved(WidgetRef ref, String id) {
+/// [haptic] false silences the save buzz (DEC-024's control arm, and Home's
+/// edits). Every other caller keeps the default.
+void markSaved(WidgetRef ref, String id, {bool haptic = true}) {
   ref.read(savedRowProvider.notifier).state = (id: id, at: DateTime.now());
-  AppHaptics.light();
+  if (haptic) AppHaptics.light();
 }
 
 /// How long a save stays worth pointing at. A row that only comes into view

@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:piggybank/core/api/api_error.dart';
+import 'package:piggybank/core/format/money.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
 import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/core/theme/shared_preferences_provider.dart';
@@ -16,6 +18,7 @@ import 'package:piggybank/features/accounts/providers/accounts_provider.dart';
 import 'package:piggybank/features/budgets/data/budgets_api.dart';
 import 'package:piggybank/features/budgets/models/budget.dart';
 import 'package:piggybank/features/budgets/providers/budgets_provider.dart';
+import 'package:piggybank/features/dashboard/providers/home_haptics_provider.dart';
 import 'package:piggybank/features/dashboard/screens/dashboard_screen.dart';
 import 'package:piggybank/features/dashboard/widgets/left_to_spend_hero.dart';
 import 'package:piggybank/features/detection/data/detection_api.dart';
@@ -48,6 +51,7 @@ import 'package:piggybank/shared/widgets/app_card.dart';
 import 'package:piggybank/shared/widgets/completed_goal_card.dart';
 import 'package:piggybank/shared/widgets/hero_metric_card.dart';
 import 'package:piggybank/shared/widgets/mascot_moment.dart';
+import 'package:piggybank/shared/widgets/money_text.dart';
 import 'package:piggybank/shared/widgets/progress_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -184,6 +188,13 @@ Transaction _transaction({
 /// The Dashboard is a lazily-built ListView, so sections below the default
 /// 800x600 test viewport are never built. Recent transactions sits at the
 /// bottom; tests that look for it need a phone-tall surface.
+/// The smallest phone the locked Home decisions name: 360 dp at 2x.
+void _use360View(WidgetTester tester) {
+  tester.view.physicalSize = const Size(720, 4800);
+  tester.view.devicePixelRatio = 2.0;
+  addTearDown(tester.view.reset);
+}
+
 void _useTallView(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -299,6 +310,134 @@ void main() {
 
   group('Left to spend hero', () {
     HeroMetricCard hero(WidgetTester tester) => tester.widget<HeroMetricCard>(find.byType(HeroMetricCard));
+
+    testWidgets('DEC-018: the LEFT TO SPEND rand value is the first amount announced; Penny stays silent',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 500)]);
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('hero-quiet-day')), findsOneWidget);
+      final labels = <String>[];
+      void collect(SemanticsNode node) {
+        if (node.label.isNotEmpty) labels.add(node.label);
+        node.visitChildren((child) {
+          collect(child);
+          return true;
+        });
+      }
+
+      collect(tester.getSemantics(find.byKey(const Key('left-to-spend-hero'))));
+      final firstAmount = labels.firstWhere((label) => RegExp(r'R[\s\u00A0]\d').hasMatch(label));
+      expect(firstAmount, startsWith('Left to spend · '));
+      expect(firstAmount, contains(formatZAR(500)));
+      expect(labels.where((label) => label.contains('Quiet day')), isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('DEC-019 at 360 dp: a wide figure stays on one line, with no overflow', (tester) async {
+      _use360View(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 987654.32)]);
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(hero(tester).value, formatZAR(987654.32));
+      expect(tester.getSize(find.byKey(const Key('left-to-spend-hero'))).width, lessThanOrEqualTo(360));
+    });
+
+    testWidgets('DEC-019 at 360 dp: a negative figure uses U+2212 and fits its column', (tester) async {
+      _use360View(tester);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(child: Text('Credit card')),
+                MoneyText(-1234567.5),
+              ],
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(formatZAR(-1234567.5), startsWith('\u2212R'));
+      expect(find.text(formatZAR(-1234567.5)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(MoneyText)).width, lessThan(360 - 32));
+    });
+
+    testWidgets('DEC-025 offline with a cached figure: the figure stays, the status shows, retry is disabled while in flight',
+        (tester) async {
+      _use360View(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 500)]);
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+      expect(hero(tester).value, formatZAR(500));
+
+      // The refresh fails offline: the last figure stays, with a plain status line.
+      when(() => mockBudgetsApi.progress(any())).thenAnswer((_) async => throw const ApiError(statusCode: 0, message: 'No connection'));
+      final container = ProviderScope.containerOf(tester.element(find.byType(DashboardScreen)));
+      container.invalidate(currentMonthBudgetProgressProvider);
+      await tester.pumpAndSettle();
+      expect(hero(tester).value, formatZAR(500));
+      expect(find.text("Couldn't refresh. Showing the last figure."), findsOneWidget);
+      expect(find.byKey(const Key('hero-retry')), findsOneWidget);
+
+      // A retry in flight: the button is disabled, so a second tap starts nothing.
+      final inFlight = Completer<List<BudgetProgress>>();
+      var loads = 0;
+      when(() => mockBudgetsApi.progress(any())).thenAnswer((_) {
+        loads++;
+        return inFlight.future;
+      });
+      await tester.tap(find.byKey(const Key('hero-retry')));
+      await tester.pump();
+      expect(find.text('Trying again…'), findsOneWidget);
+      expect(tester.widget<TextButton>(find.byKey(const Key('hero-retry'))).onPressed, isNull);
+      await tester.tap(find.byKey(const Key('hero-retry')), warnIfMissed: false);
+      await tester.pump();
+      expect(loads, 1);
+      expect(hero(tester).value, formatZAR(500));
+
+      inFlight.completeError(const ApiError(statusCode: 0, message: 'No connection'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't refresh. Showing the last figure."), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('DEC-025 offline with nothing cached: an error panel, never a made-up figure', (tester) async {
+      stubDefaults();
+      when(() => mockBudgetsApi.progress(any())).thenAnswer((_) async => throw const ApiError(statusCode: 0, message: 'No connection'));
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('left-to-spend-hero')), findsNothing);
+      expect(find.byKey(const Key('hero-status')), findsNothing);
+      expect(find.text('No connection'), findsOneWidget);
+      // DEC-019's canonical zero, for any figure that is genuinely zero.
+      expect(formatZAR(0), 'R\u00A00,00');
+    });
+
+    testWidgets('DEC-016 tier word: On track below 80 % spent', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 500)]); // 50 % spent
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(hero(tester).tierLabel, 'On track');
+    });
+
+    testWidgets('DEC-016 tier word: Near the line from 80 % spent', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 150)]); // 85 % spent
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(hero(tester).tierLabel, 'Near the line');
+    });
 
     testWidgets("sums what's left across top-level budgets", (tester) async {
       stubDefaults(budgets: [
@@ -779,7 +918,10 @@ void main() {
       expect(find.text('R 2 000,00'), findsOneWidget);
       expect(find.text('New car'), findsOneWidget);
       expect(find.textContaining('Rent'), findsOneWidget);
-      expect(find.text("Couldn't load this month's budgets"), findsOneWidget);
+      // DEC-025: a failed refresh keeps the last figure and says so in the status slot.
+      expect(find.text("Couldn't load this month's budgets"), findsNothing);
+      expect(find.byKey(const Key('hero-status')), findsOneWidget);
+      expect(find.byKey(const Key('hero-retry')), findsOneWidget);
     });
   });
 
@@ -929,6 +1071,31 @@ void main() {
 
       expect(find.byType(TransactionSheet), findsOneWidget);
       expect(find.text('Add transaction'), findsOneWidget);
+    });
+
+    testWidgets('a Home log carries the haptic flag on (DEC-024)', (tester) async {
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isTrue);
+    });
+
+    testWidgets('the silent control arm turns the Home log haptic off (DEC-024)', (tester) async {
+      await pumpApp(
+        tester,
+        const DashboardScreen(),
+        overrides: [...overrides(), homeLogHapticProvider.overrideWithValue(false)],
+        useAppTheme: true,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isFalse);
     });
   });
 

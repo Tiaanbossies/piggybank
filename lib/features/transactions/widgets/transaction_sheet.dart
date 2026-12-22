@@ -22,12 +22,14 @@ import '../providers/transactions_provider.dart';
 /// Opens the add/edit sheet — from the Transactions list (its FAB, or a
 /// row) and from Home's Add button, which is why it lives outside either
 /// screen (UX plan item 2).
-Future<void> showTransactionSheet(BuildContext context, {Transaction? existing}) {
+/// [haptic] is false only where Home's DEC-024 rules say so (its edits, and the
+/// silent control arm); the save buzz is otherwise unchanged.
+Future<void> showTransactionSheet(BuildContext context, {Transaction? existing, bool haptic = true}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => TransactionSheet(existing: existing),
+    builder: (_) => TransactionSheet(existing: existing, haptic: haptic),
   );
 }
 
@@ -36,8 +38,11 @@ Future<void> showTransactionSheet(BuildContext context, {Transaction? existing})
 const _chipCount = 6;
 
 class TransactionSheet extends ConsumerStatefulWidget {
-  const TransactionSheet({this.existing, super.key});
+  const TransactionSheet({this.existing, this.haptic = true, super.key});
   final Transaction? existing;
+
+  /// Whether a persisted save buzzes (see [showTransactionSheet]).
+  final bool haptic;
 
   @override
   ConsumerState<TransactionSheet> createState() => _TransactionSheetState();
@@ -140,7 +145,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
           merchantName: merchant.isEmpty ? null : merchant,
           notes: notes.isEmpty ? null : notes,
         );
-        markSaved(ref, created.id);
+        markSaved(ref, created.id, haptic: widget.haptic);
         await ref.read(lastUsedAccountProvider.notifier).remember(accountId);
       } else {
         await api.update(
@@ -153,7 +158,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
           merchantName: merchant.isEmpty ? null : merchant,
           notes: notes.isEmpty ? null : notes,
         );
-        markSaved(ref, widget.existing!.id);
+        markSaved(ref, widget.existing!.id, haptic: widget.haptic);
       }
       _refreshAfterWrite();
       if (mounted) Navigator.of(context).pop();

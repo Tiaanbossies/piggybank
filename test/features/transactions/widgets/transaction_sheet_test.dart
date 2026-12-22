@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:piggybank/core/api/api_error.dart';
 import 'package:piggybank/features/accounts/data/accounts_api.dart';
 import 'package:piggybank/features/accounts/models/account.dart';
 import 'package:piggybank/features/accounts/providers/accounts_provider.dart';
@@ -47,12 +48,17 @@ final _cash = Account(
 
 /// Stands in for Home: one button that opens the sheet, like its FAB.
 class _Host extends StatelessWidget {
-  const _Host();
+  const _Host({this.haptic = true});
+
+  final bool haptic;
 
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Center(
-          child: ElevatedButton(onPressed: () => showTransactionSheet(context), child: const Text('Open')),
+          child: ElevatedButton(
+            onPressed: () => showTransactionSheet(context, haptic: haptic),
+            child: const Text('Open'),
+          ),
         ),
       );
 }
@@ -100,8 +106,8 @@ void main() {
     );
   });
 
-  Future<void> openSheet(WidgetTester tester) async {
-    await pumpApp(tester, const _Host(), overrides: overrides());
+  Future<void> openSheet(WidgetTester tester, {bool haptic = true}) async {
+    await pumpApp(tester, _Host(haptic: haptic), overrides: overrides());
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
@@ -237,6 +243,53 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.text('Open')));
     expect(container.read(savedRowProvider)?.id, 'new-1');
     expect(haptics, ['HapticFeedbackType.lightImpact']);
+  });
+
+  testWidgets('a save with haptic off buzzes nothing: the DEC-024 silent control arm', (tester) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    stubCreate();
+    await openSheet(tester, haptic: false);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (ZAR)'), '38.50');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Coffee'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add transaction'), findsNothing); // saved, sheet closed
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('a failed save buzzes nothing (DEC-024: persisted success only)', (tester) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    when(() => mockApi.create(
+          transactionType: any(named: 'transactionType'),
+          category: any(named: 'category'),
+          amount: any(named: 'amount'),
+          transactionDate: any(named: 'transactionDate'),
+          accountId: any(named: 'accountId'),
+          merchantName: any(named: 'merchantName'),
+          notes: any(named: 'notes'),
+        )).thenAnswer((_) async => throw const ApiError(statusCode: 500, message: 'boom'));
+    await openSheet(tester);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (ZAR)'), '38.50');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Coffee'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(haptics, isEmpty);
   });
 
   group('closing (QA C11)', () {

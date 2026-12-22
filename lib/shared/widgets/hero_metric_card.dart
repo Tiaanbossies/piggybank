@@ -23,11 +23,22 @@ class HeroMetricCard extends StatelessWidget {
     this.progress,
     this.onTap,
     this.showCents = false,
+    this.tierLabel,
+    this.singleLineDelta = false,
     super.key,
   });
 
+  /// Draws [deltaText] as one fixed-height, ellipsised line (DEC-023's
+  /// second-line slot). Other callers keep their wrapping line.
+  final bool singleLineDelta;
+
   final String label;
   final String value;
+
+  /// DEC-016's non-colour tier word ("On track", "Near the line", "Over"),
+  /// drawn in a fixed-height slot above the figure so the number never moves
+  /// when the tier changes. It is announced as the tier changes.
+  final String? tierLabel;
 
   /// Keeps the cents in [value], as Net worth shows them, instead of
   /// rounding to whole rand.
@@ -48,7 +59,7 @@ class HeroMetricCard extends StatelessWidget {
   /// Rounds to the nearest rand; text that isn't a formatted amount ("—")
   /// passes through.
   static String wholeRand(String formatted) {
-    final match = RegExp(r'^(-?)R\s*([\d\s]+),(\d{2})$').firstMatch(formatted.trim());
+    final match = RegExp('^(\u2212?)R\\s*([\\d\\s]+),(\\d{2})\$').firstMatch(formatted.trim());
     if (match == null) return formatted;
     final rand = double.parse('${match[2]!.replaceAll(RegExp(r'\s'), '')}.${match[3]}');
     final whole = formatZAR((match[1]!.isEmpty ? rand : -rand).roundToDouble());
@@ -59,7 +70,11 @@ class HeroMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final valueStyle = text.displaySmall?.copyWith(color: t.heroInk);
+    // Tabular figures (DEC-019): the figure keeps its digit widths as it counts.
+    final valueStyle = text.displaySmall?.copyWith(
+      color: t.heroInk,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final shown = showCents ? value : wholeRand(value);
     return AppCard(
       color: t.hero,
@@ -71,6 +86,17 @@ class HeroMetricCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: text.labelSmall?.copyWith(color: t.heroInk)),
+            if (tierLabel != null) ...[
+              const SizedBox(height: AppSpace.s4),
+              // Fixed height: the figure below never moves when the tier changes.
+              SizedBox(
+                height: 20,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(tierLabel!, style: text.labelMedium?.copyWith(color: t.heroInk)),
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpace.s8),
             if (amount == null)
               Text(shown, style: valueStyle?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))
@@ -87,7 +113,19 @@ class HeroMetricCard extends StatelessWidget {
             ],
             if (deltaText != null) ...[
               const SizedBox(height: AppSpace.s8),
-              Text(deltaText!, style: text.bodySmall?.copyWith(color: t.heroSecondary)),
+              if (singleLineDelta)
+                // DEC-023: one fixed-height, ellipsised line, so the second line never reflows.
+                SizedBox(
+                  height: 20,
+                  child: Text(
+                    deltaText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: t.heroSecondary),
+                  ),
+                )
+              else
+                Text(deltaText!, style: text.bodySmall?.copyWith(color: t.heroSecondary)),
             ],
           ],
         ),

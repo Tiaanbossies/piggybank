@@ -15,7 +15,7 @@ void main() {
     });
 
     test('formats a negative value with leading minus outside the R prefix', () {
-      expect(formatZAR('-500'), '-R\u00A0500,00');
+      expect(formatZAR('-500'), '\u2212R\u00A0500,00');
     });
 
     test('formats zero', () {

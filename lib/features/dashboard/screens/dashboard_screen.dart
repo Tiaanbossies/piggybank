@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:clock/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
-import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/container_transform.dart';
@@ -49,6 +46,7 @@ import '../../transactions/widgets/signed_amount.dart';
 import '../../transactions/widgets/transaction_sheet.dart';
 import '../../updates/models/latest_release.dart';
 import '../../updates/providers/updates_provider.dart';
+import '../providers/home_haptics_provider.dart';
 import '../widgets/left_to_spend_hero.dart';
 
 /// Fixed v1 layout per DESIGN.md § Dashboard/Home: hero net-worth card,
@@ -114,7 +112,8 @@ class DashboardScreen extends ConsumerWidget {
           controller: PrimaryScrollController.of(context),
           icon: Icons.add,
           label: 'Add',
-          onPressed: () => showTransactionSheet(context),
+          // A log from Home: one light haptic on a persisted save (DEC-024).
+          onPressed: () => showTransactionSheet(context, haptic: ref.read(homeLogHapticProvider)),
         ),
       ),
     );
@@ -476,7 +475,7 @@ class _OpensPlan extends ConsumerWidget {
         key: const Key('needs-attention'),
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          unawaited(AppHaptics.selection());
+          // No haptic here: Home's only haptic is the confirmed log (DEC-024).
           ref.read(planSegmentProvider.notifier).state = segment;
           context.go('/plan');
         },
@@ -533,7 +532,7 @@ class _RecentTransactionsPreview extends ConsumerWidget {
                   topPadding: AppSpace.sectionGap,
                   action: OutlinedButton(
                     key: const Key('home-empty-add'),
-                    onPressed: () => showTransactionSheet(context),
+                    onPressed: () => showTransactionSheet(context, haptic: ref.read(homeLogHapticProvider)),
                     child: const Text('Add a transaction'),
                   ),
                 );
@@ -562,7 +561,8 @@ class _RecentTransactionsPreview extends ConsumerWidget {
                         trailing: SignedAmount.of(tx),
                         // Same sheet a Transactions row opens: the details,
                         // editable, with Delete (QA Home 1).
-                        onTap: () => showTransactionSheet(context, existing: tx),
+                        // Home's edits stay silent: only a new log buzzes (DEC-024).
+                        onTap: () => showTransactionSheet(context, existing: tx, haptic: false),
                       ),
                     ),
                 ],

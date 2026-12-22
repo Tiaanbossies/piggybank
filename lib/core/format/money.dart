@@ -4,7 +4,8 @@ import 'package:decimal/decimal.dart';
 /// (space thousands separator, comma decimal separator), leading minus
 /// outside the `R` prefix, `R —` for unparseable input. The spaces are
 /// no-break spaces, so an amount inside a sentence never wraps as
-/// "R 480" / "000,00".
+/// "R 480" / "000,00". The minus is U+2212 (DEC-019), never an ASCII hyphen,
+/// so a negative amount keeps its width in a column.
 String formatZAR(Object? value) {
   double? n;
   if (value is num) {
@@ -18,7 +19,7 @@ String formatZAR(Object? value) {
 
   final abs = n.abs();
   final grouped = _groupWithSpaces(abs);
-  return n < 0 ? '-R$_nbsp$grouped' : 'R$_nbsp$grouped';
+  return n < 0 ? '\u2212R$_nbsp$grouped' : 'R$_nbsp$grouped';
 }
 
 const _nbsp = ' ';
