@@ -26,47 +26,82 @@ const _months = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+/// At or past this share of the month's budget spent, the tier reads
+/// "Near the line" (DEC-016). Matches the 80 % rule in Needs attention. This
+/// is a council judgement, not a book figure.
+const nearTheLineShare = 0.8;
+
 /// Home's hero (UX rework spec §2.1, decision D1): what's left to spend this
-/// month, with today's spend under it. It answers "am I OK today and this
-/// month?" without arithmetic, and it changes every day, which Net worth
-/// didn't. Tapping it opens Plan › Budgets.
+/// month, with today's spend under it. Tapping it opens Plan › Budgets.
+///
+/// Locked Home rules applied here (Phase 5, PR 1):
+/// - DEC-016: a static, non-colour tier word above the figure ("On track",
+///   "Near the line", "Over").
+/// - DEC-025: if a refresh fails, the last figure stays on screen with a plain
+///   status line and one retry button, in a reserved slot, so nothing moves.
+/// - DEC-018: Penny's quiet-day line is silent to screen readers by default.
 ///
 /// Red is used only in the over-budget state, its reserved meaning. The copy
 /// states the number and never judges it.
-class LeftToSpendHero extends ConsumerWidget {
+class LeftToSpendHero extends ConsumerStatefulWidget {
   const LeftToSpendHero({this.now, super.key});
 
   /// Fixed in tests; the real clock otherwise.
   final DateTime? now;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final today = now ?? clock.now();
+  ConsumerState<LeftToSpendHero> createState() => _LeftToSpendHeroState();
+}
+
+class _LeftToSpendHeroState extends ConsumerState<LeftToSpendHero> {
+  /// The last figure Home had. Kept on screen while a refresh fails (DEC-025).
+  LeftToSpend? _lastShown;
+
+  /// True while the latest load has failed and no newer one has landed.
+  bool _lastFailed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = widget.now ?? clock.now();
     final state = ref.watch(leftToSpendProvider);
     // The pay-cycle month (QA pass 1): with salary day 25, the 26th of
     // September already reads "October", counting down to the 24th.
-    final period = now == null ? ref.watch(currentPayPeriodProvider) : periodContaining(today, ref.watch(salaryDayProvider));
+    final period = widget.now == null
+        ? ref.watch(currentPayPeriodProvider)
+        : periodContaining(today, ref.watch(salaryDayProvider));
     final month = _months[period.label.month - 1];
 
-    final Widget child = state.when(
-      loading: () => const SkeletonHero(key: ValueKey('loading'), progress: true),
-      error: (err, _) => InlineError(
-        key: const ValueKey('error'),
-        message: err is ApiError ? err.message : "Couldn't load this month's budgets",
-        onRetry: () => ref.invalidate(currentMonthBudgetProgressProvider),
-      ),
-      data: (value) => KeyedSubtree(
+    final fresh = state.valueOrNull;
+    if (fresh != null) _lastShown = fresh;
+    if (state.hasValue) _lastFailed = false;
+    if (state.hasError) _lastFailed = true;
+    final shown = _lastShown;
+
+    final Widget child;
+    if (shown != null) {
+      child = KeyedSubtree(
         key: const ValueKey('data'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Hero(value: value, month: month, subline: _subline(ref, today, period)),
+            _Hero(value: shown, month: month, subline: _subline(today, period)),
+            _StatusSlot(failed: _lastFailed),
             // Never alongside over budget (spec §3.3).
-            if (value is! OverBudget && ref.watch(todaySpendProvider).valueOrNull == Decimal.zero) const _QuietDay(),
+            if (shown is! OverBudget && ref.watch(todaySpendProvider).valueOrNull == Decimal.zero)
+              const _QuietDay(),
           ],
         ),
-      ),
-    );
+      );
+    } else if (state.hasError) {
+      final err = state.error;
+      child = InlineError(
+        key: const ValueKey('error'),
+        message: err is ApiError ? err.message : "Couldn't load this month's budgets",
+        onRetry: () => ref.invalidate(currentMonthBudgetProgressProvider),
+      );
+    } else {
+      child = const SkeletonHero(key: ValueKey('loading'), progress: true);
+    }
 
     return AnimatedSwitcher(
       duration: context.reducedMotion ? Duration.zero : AppMotion.stateChange,
@@ -76,7 +111,7 @@ class LeftToSpendHero extends ConsumerWidget {
     );
   }
 
-  String _subline(WidgetRef ref, DateTime today, PayPeriod period) {
+  String _subline(DateTime today, PayPeriod period) {
     final spent = ref.watch(todaySpendProvider).valueOrNull;
     final days = period.daysLeftAfter(today);
     final daysText = switch (days) {
@@ -106,12 +141,14 @@ class _Hero extends ConsumerWidget {
       UnderBudget(:final amount, :final spentShare) => HeroMetricCard(
           key: const Key('left-to-spend-hero'),
           label: 'Left to spend · $month',
+          tierLabel: (spentShare ?? 0) >= nearTheLineShare ? 'Near the line' : 'On track',
           value: formatZAR(amount),
           amount: amount.toDouble(),
           // Cents, as Net worth shows them: the hero is the figure people check.
           showCents: true,
           progress: spentShare,
           deltaText: subline,
+          singleLineDelta: true,
           onTap: () => _openBudgets(context, ref),
         ),
       OverBudget(:final amount) => _OverBudgetCard(
@@ -129,6 +166,7 @@ class _Hero extends ConsumerWidget {
               amount: spentThisMonth?.toDouble(),
               showCents: true,
               deltaText: subline,
+              singleLineDelta: true,
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -171,6 +209,15 @@ class _OverBudgetCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Budgets · $month', style: text.labelSmall?.copyWith(color: t.onDangerContainer)),
+            const SizedBox(height: AppSpace.s4),
+            // DEC-016's tier word, in the same fixed slot the other tiers use.
+            SizedBox(
+              height: 20,
+              child: Semantics(
+                liveRegion: true,
+                child: Text('Over', style: text.labelMedium?.copyWith(color: t.onDangerContainer)),
+              ),
+            ),
             const SizedBox(height: AppSpace.s8),
             Text(
               figure,
@@ -180,7 +227,15 @@ class _OverBudgetCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpace.s8),
-            Text(subline, style: text.bodySmall?.copyWith(color: t.onDangerContainer)),
+            SizedBox(
+              height: 20,
+              child: Text(
+                subline,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: t.onDangerContainer),
+              ),
+            ),
           ],
         ),
       ),
@@ -188,22 +243,63 @@ class _OverBudgetCard extends StatelessWidget {
   }
 }
 
+/// The reserved status slot under the hero (DEC-025). Always the same height,
+/// so a failed refresh never moves the figure. The retry is one text button.
+class _StatusSlot extends ConsumerWidget {
+  const _StatusSlot({required this.failed});
+
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final t = context.tokens;
+    return SizedBox(
+      height: 48,
+      child: failed
+          ? Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      "Couldn't refresh. Showing the last figure.",
+                      key: const Key('hero-status'),
+                      style: text.bodySmall?.copyWith(color: t.muted),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('hero-retry'),
+                  onPressed: () => ref.invalidate(currentMonthBudgetProgressProvider),
+                  child: const Text('Try again'),
+                ),
+              ],
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
 /// "Quiet day so far" under Spent today, with Penny asleep (spec §3.3).
 /// Static: it's a resting state, and nothing on a resting screen loops.
+/// Excluded from semantics: Penny's foot line stays silent by default (DEC-018).
 class _QuietDay extends StatelessWidget {
   const _QuietDay();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      key: const Key('hero-quiet-day'),
-      padding: const EdgeInsets.only(top: AppSpace.s8),
-      child: Row(
-        children: [
-          const MascotMoment(asset: MascotMoment.sleeping, size: 28),
-          const SizedBox(width: AppSpace.s8),
-          Text('Quiet day so far', style: Theme.of(context).textTheme.bodySmall),
-        ],
+    return ExcludeSemantics(
+      child: Padding(
+        key: const Key('hero-quiet-day'),
+        padding: const EdgeInsets.only(top: AppSpace.s8),
+        child: Row(
+          children: [
+            const MascotMoment(asset: MascotMoment.sleeping, size: 28),
+            const SizedBox(width: AppSpace.s8),
+            Text('Quiet day so far', style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
       ),
     );
   }

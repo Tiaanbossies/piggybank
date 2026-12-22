@@ -16,6 +16,7 @@ import 'package:piggybank/features/accounts/providers/accounts_provider.dart';
 import 'package:piggybank/features/budgets/data/budgets_api.dart';
 import 'package:piggybank/features/budgets/models/budget.dart';
 import 'package:piggybank/features/budgets/providers/budgets_provider.dart';
+import 'package:piggybank/features/dashboard/providers/home_haptics_provider.dart';
 import 'package:piggybank/features/dashboard/screens/dashboard_screen.dart';
 import 'package:piggybank/features/dashboard/widgets/left_to_spend_hero.dart';
 import 'package:piggybank/features/detection/data/detection_api.dart';
@@ -299,6 +300,22 @@ void main() {
 
   group('Left to spend hero', () {
     HeroMetricCard hero(WidgetTester tester) => tester.widget<HeroMetricCard>(find.byType(HeroMetricCard));
+
+    testWidgets('DEC-016 tier word: On track below 80 % spent', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 500)]); // 50 % spent
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(hero(tester).tierLabel, 'On track');
+    });
+
+    testWidgets('DEC-016 tier word: Near the line from 80 % spent', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 150)]); // 85 % spent
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(hero(tester).tierLabel, 'Near the line');
+    });
 
     testWidgets("sums what's left across top-level budgets", (tester) async {
       stubDefaults(budgets: [
@@ -779,7 +796,10 @@ void main() {
       expect(find.text('R 2 000,00'), findsOneWidget);
       expect(find.text('New car'), findsOneWidget);
       expect(find.textContaining('Rent'), findsOneWidget);
-      expect(find.text("Couldn't load this month's budgets"), findsOneWidget);
+      // DEC-025: a failed refresh keeps the last figure and says so in the status slot.
+      expect(find.text("Couldn't load this month's budgets"), findsNothing);
+      expect(find.byKey(const Key('hero-status')), findsOneWidget);
+      expect(find.byKey(const Key('hero-retry')), findsOneWidget);
     });
   });
 
@@ -929,6 +949,31 @@ void main() {
 
       expect(find.byType(TransactionSheet), findsOneWidget);
       expect(find.text('Add transaction'), findsOneWidget);
+    });
+
+    testWidgets('a Home log carries the haptic flag on (DEC-024)', (tester) async {
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isTrue);
+    });
+
+    testWidgets('the silent control arm turns the Home log haptic off (DEC-024)', (tester) async {
+      await pumpApp(
+        tester,
+        const DashboardScreen(),
+        overrides: [...overrides(), homeLogHapticProvider.overrideWithValue(false)],
+        useAppTheme: true,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isFalse);
     });
   });
 

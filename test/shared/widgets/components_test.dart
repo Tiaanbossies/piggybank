@@ -198,7 +198,7 @@ void main() {
       expect(HeroMetricCard.wholeRand(zar('R 4 210,00')), zar('R 4 210'));
       expect(HeroMetricCard.wholeRand(zar('R 4 210,60')), zar('R 4 211'));
       expect(HeroMetricCard.wholeRand(zar('R 999,50')), zar('R 1 000'));
-      expect(HeroMetricCard.wholeRand(zar('-R 12,40')), zar('-R 12'));
+      expect(HeroMetricCard.wholeRand(zar('\u2212R 12,40')), zar('\u2212R 12'));
       expect(HeroMetricCard.wholeRand('—'), '—');
       expect(HeroMetricCard.wholeRand('R —'), 'R —');
     });

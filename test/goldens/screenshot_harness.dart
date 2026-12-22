@@ -374,8 +374,13 @@ GoRouter _shellRouter(String initialLocation) => GoRouter(
     );
 
 /// Pumps the shell at [location] on a phone-sized surface, settled.
-Future<void> pumpShell(WidgetTester tester, String location, {required ThemeMode mode}) =>
-    _pump(tester, mode, (theme, dark) => MaterialApp.router(
+Future<void> pumpShell(
+  WidgetTester tester,
+  String location, {
+  required ThemeMode mode,
+  Size size = phoneSize,
+}) =>
+    _pump(tester, mode, size, (theme, dark) => MaterialApp.router(
           debugShowCheckedModeBanner: false,
           theme: theme,
           darkTheme: dark,
@@ -386,7 +391,7 @@ Future<void> pumpShell(WidgetTester tester, String location, {required ThemeMode
 /// Pumps a single [screen] (a pushed screen or a pre-shell one like Login)
 /// on the same surface, data and session as [pumpShell].
 Future<void> pumpScreen(WidgetTester tester, Widget screen, {required ThemeMode mode}) =>
-    _pump(tester, mode, (theme, dark) => MaterialApp(
+    _pump(tester, mode, phoneSize, (theme, dark) => MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: theme,
           darkTheme: dark,
@@ -394,8 +399,8 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen, {required ThemeMode 
           home: screen,
         ));
 
-Future<void> _pump(WidgetTester tester, ThemeMode mode, Widget Function(ThemeData, ThemeData) app) async {
-  tester.view.physicalSize = phoneSize * phonePixelRatio;
+Future<void> _pump(WidgetTester tester, ThemeMode mode, Size size, Widget Function(ThemeData, ThemeData) app) async {
+  tester.view.physicalSize = size * phonePixelRatio;
   tester.view.devicePixelRatio = phonePixelRatio;
   addTearDown(tester.view.reset);
   // flutter_test draws elevation as a hard black outline by default; render
