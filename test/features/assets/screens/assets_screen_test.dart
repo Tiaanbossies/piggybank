@@ -2,6 +2,8 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:piggybank/core/api/api_error.dart';
+import 'package:piggybank/core/format/money.dart';
 import 'package:piggybank/features/assets/data/assets_api.dart';
 import 'package:piggybank/features/assets/models/asset.dart';
 import 'package:piggybank/features/assets/providers/assets_provider.dart';
@@ -176,6 +178,87 @@ void main() {
       final menuItems = tester.widgetList<DropdownMenuItem<AssetType>>(find.byType(DropdownMenuItem<AssetType>));
       final itemValues = menuItems.map((item) => item.value).toSet();
       expect(itemValues, AssetType.values.toSet()..remove(AssetType.savingsAccount));
+    });
+  });
+
+  group('Asset delete (Undo, no confirm)', () {
+    late _MockAssetsApi api;
+
+    setUp(() {
+      api = _MockAssetsApi();
+      when(api.list).thenAnswer((_) async => [
+            _asset(id: 'a1', assetType: AssetType.cash, name: 'Wallet', value: Decimal.fromInt(500)),
+            _asset(id: 'a2', assetType: AssetType.property, name: 'Home', value: Decimal.fromInt(1500000)),
+          ]);
+      when(() => api.delete(any())).thenAnswer((_) async {});
+    });
+
+    Finder total(int value) => find.text(HeroMetricCard.wholeRand(formatZAR(Decimal.fromInt(value))));
+
+    Future<void> deleteAsset(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> deleteWallet(WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        const AssetsScreen(),
+        overrides: [assetsApiProvider.overrideWithValue(api)],
+        useAppTheme: true,
+      );
+      await tester.pumpAndSettle();
+      expect(total(1500500), findsOneWidget);
+      await deleteAsset(tester, 'Wallet');
+    }
+
+    testWidgets('hides the row and its value, then Undo restores both and sends nothing', (tester) async {
+      await deleteWallet(tester);
+
+      expect(find.text('Wallet deleted'), findsOneWidget);
+      expect(find.text('Wallet'), findsNothing);
+      expect(total(1500000), findsOneWidget);
+      verifyNever(() => api.delete(any()));
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(find.text('Wallet'), findsOneWidget);
+      expect(total(1500500), findsOneWidget);
+      verifyNever(() => api.delete(any()));
+    });
+
+    testWidgets('letting the snackbar run out sends one delete', (tester) async {
+      await deleteWallet(tester);
+      verifyNever(() => api.delete(any()));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      verify(() => api.delete('a1')).called(1);
+    });
+
+    testWidgets('a failed delete brings the row back and shows the error', (tester) async {
+      when(() => api.delete(any())).thenThrow(const ApiError(statusCode: 500, message: 'Server said no'));
+      await deleteWallet(tester);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server said no'), findsOneWidget);
+      expect(find.text('Wallet'), findsOneWidget);
+      expect(total(1500500), findsOneWidget);
+    });
+
+    testWidgets('deleting the last asset shows the empty state', (tester) async {
+      when(api.list).thenAnswer((_) async => [
+            _asset(id: 'a1', assetType: AssetType.cash, name: 'Wallet', value: Decimal.fromInt(1500500)),
+          ]);
+      await deleteWallet(tester);
+
+      expect(find.text('No assets yet.'), findsOneWidget);
+      expect(find.byType(HeroMetricCard), findsNothing);
     });
   });
 }

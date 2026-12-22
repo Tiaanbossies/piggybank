@@ -8,17 +8,20 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
 import '../../../shared/widgets/icon_chip.dart';
 import '../../../shared/widgets/percent_pill.dart';
 import '../../calculators/screens/calculators_screen.dart';
+import '../../summaries/providers/pending_net_worth.dart';
 import '../models/liability.dart';
 import '../providers/liabilities_provider.dart';
 import 'liability_detail_screen.dart';
 
-Future<void> showLiabilitySheet(BuildContext context, {Liability? existing}) {
-  return showModalBottomSheet(
+/// Completes with true when the liability was deleted.
+Future<bool?> showLiabilitySheet(BuildContext context, {Liability? existing}) {
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _LiabilitySheet(existing: existing),
@@ -71,7 +74,9 @@ class LiabilitiesScreen extends ConsumerWidget {
           child: SkeletonSwitcher(child: liabilitiesAsync.when(
             loading: () => const SkeletonPage(),
             error: (err, _) => Center(child: Text(err is ApiError ? err.message : 'Failed to load liabilities')),
-            data: (liabilities) {
+            data: (all) {
+              final hidden = ref.watch(pendingDeletesProvider);
+              final liabilities = all.where((l) => !hidden.contains(l.id)).toList();
               if (liabilities.isEmpty) {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16 + _kFabClearance),
@@ -84,7 +89,10 @@ class LiabilitiesScreen extends ConsumerWidget {
                 children: [
                   HeroMetricCard(label: 'Total liabilities', value: formatZAR(total)),
                   const SizedBox(height: 24),
-                  GroupCard(children: [for (final liability in liabilities) _LiabilityRow(liability: liability)]),
+                  // A deleted row stays while it slides out (M15), and grows back on Undo.
+                  GroupCard(
+                    children: [for (final liability in all) DeleteExit(id: liability.id, child: _LiabilityRow(liability: liability))],
+                  ),
                 ],
               );
             },
@@ -224,7 +232,6 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
   DateTime _statementDate = DateTime.now();
   bool _useLoanParams = false;
   bool _submitting = false;
-  bool _deleting = false;
   String? _error;
 
   @override
@@ -293,22 +300,21 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
     }
   }
 
-  Future<void> _delete() async {
+  /// Undo instead of a confirm (DESIGN.md, Motion).
+  void _delete() {
     final existing = widget.existing;
     if (existing == null) return;
-    setState(() {
-      _deleting = true;
-      _error = null;
-    });
-    try {
-      await ref.read(liabilitiesApiProvider).delete(existing.id);
-      ref.invalidate(liabilitiesProvider);
-      if (mounted) Navigator.of(context).pop();
-    } on ApiError catch (e) {
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
+    deferNetWorthDelete(
+      context,
+      id: existing.id,
+      name: existing.name,
+      liability: existing.outstandingAmount,
+      commit: (c) async {
+        await c.read(liabilitiesApiProvider).delete(existing.id);
+        c.invalidate(liabilitiesProvider);
+      },
+    );
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _pickStatementDate() async {
@@ -333,7 +339,6 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = _submitting || _deleting;
     final isEdit = widget.existing != null;
     return Padding(
       padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
@@ -421,13 +426,13 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
             ],
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: busy ? null : _submit,
+              onPressed: _submitting ? null : _submit,
               child: _submitting ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
             ),
             if (isEdit) ...[
               const SizedBox(height: 12),
               TextButton(
-                onPressed: busy ? null : _delete,
+                onPressed: _submitting ? null : _delete,
                 child: Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             ],
