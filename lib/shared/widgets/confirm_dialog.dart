@@ -4,8 +4,8 @@ import '../../core/theme/app_tokens.dart';
 
 /// "This cannot be undone" confirmation, kept for the deletes where Undo
 /// isn't enough (UX rework spec §5): a holding, a portfolio, a liability
-/// payment, and logging out. Single-row deletes (transaction, budget, goal, recurring
-/// cost, dividend, RA/TFSA contribution) use `deferDelete` instead.
+/// payment, and logging out. Single-row deletes (transaction, budget, goal, asset,
+/// liability, recurring cost, dividend, RA/TFSA contribution) use `deferDelete` instead.
 ///
 /// [confirmLabel] names the action on the danger text button ("Log out" for
 /// the sign-out confirm; "Delete" otherwise). Radius 24 and the fade + scale

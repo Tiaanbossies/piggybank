@@ -17,6 +17,9 @@ import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/core/theme/shared_preferences_provider.dart';
 import 'package:piggybank/features/accounts/data/accounts_api.dart';
 import 'package:piggybank/features/accounts/providers/accounts_provider.dart';
+import 'package:piggybank/features/assets/data/assets_api.dart';
+import 'package:piggybank/features/assets/models/asset.dart';
+import 'package:piggybank/features/assets/providers/assets_provider.dart';
 import 'package:piggybank/features/budgets/data/budgets_api.dart';
 import 'package:piggybank/features/budgets/models/budget.dart';
 import 'package:piggybank/features/budgets/providers/budgets_provider.dart';
@@ -35,6 +38,9 @@ import 'package:piggybank/features/goals/providers/goals_provider.dart';
 import 'package:piggybank/features/imports/models/import_job.dart';
 import 'package:piggybank/features/imports/providers/imports_provider.dart';
 import 'package:piggybank/features/imports/screens/imports_screen.dart';
+import 'package:piggybank/features/liabilities/data/liabilities_api.dart';
+import 'package:piggybank/features/liabilities/models/liability.dart';
+import 'package:piggybank/features/liabilities/providers/liabilities_provider.dart';
 import 'package:piggybank/features/networth/screens/net_worth_screen.dart';
 import 'package:piggybank/features/plan/screens/plan_screen.dart';
 import 'package:piggybank/features/savings/data/savings_api.dart';
@@ -72,6 +78,10 @@ class _MockUpdatesApi extends Mock implements UpdatesApi {}
 class _MockDetectionApi extends Mock implements DetectionApi {}
 
 class _MockAccountsApi extends Mock implements AccountsApi {}
+
+class _MockAssetsApi extends Mock implements AssetsApi {}
+
+class _MockLiabilitiesApi extends Mock implements LiabilitiesApi {}
 
 class _MockSavingsApi extends Mock implements SavingsApi {}
 
@@ -554,6 +564,146 @@ void main() {
       for (final row in ['Accounts', 'Assets', 'Liabilities', 'Loan calculators']) {
         expect(find.text(row), findsOneWidget);
       }
+    });
+
+    // 1 000 assets − 300 debt. The delete under test takes 400 off the
+    // assets or 100 off the debt, on the hub and on Home, before the server
+    // has heard of it.
+    group('while a delete can still be undone', () {
+      late _MockAssetsApi assetsApi;
+      late _MockLiabilitiesApi liabilitiesApi;
+
+      NetWorthSummary summary(int assets, int debt) => NetWorthSummary(
+            totalAssets: Decimal.fromInt(assets),
+            liabilitiesTotal: Decimal.fromInt(debt),
+            netWorth: Decimal.fromInt(assets - debt),
+          );
+      Finder inRow(String key, int value) =>
+          find.descendant(of: find.byKey(Key(key)), matching: find.text(formatZAR(Decimal.fromInt(value))));
+
+      setUp(() {
+        assetsApi = _MockAssetsApi();
+        liabilitiesApi = _MockLiabilitiesApi();
+        stubDefaults(netWorth: summary(1000, 300));
+        when(() => mockSummariesApi.netWorthHistory(months: any(named: 'months'))).thenAnswer((_) async => const []);
+        when(assetsApi.list).thenAnswer((_) async => [
+              for (final (id, name, value) in [('a1', 'Wallet', 400), ('a2', 'Bike', 600)])
+                Asset(
+                  id: id,
+                  assetType: AssetType.cash,
+                  name: name,
+                  currentValue: Decimal.fromInt(value),
+                  valuationDate: null,
+                  institutionName: null,
+                  notes: null,
+                ),
+            ]);
+        when(() => assetsApi.delete(any())).thenAnswer((_) async {});
+        when(liabilitiesApi.list).thenAnswer((_) async => [
+              for (final (id, name, value) in [('l1', 'Card', 100), ('l2', 'Loan', 200)])
+                Liability(
+                  id: id,
+                  liabilityType: LiabilityType.creditCard,
+                  name: name,
+                  outstandingAmount: Decimal.fromInt(value),
+                  originalBalance: null,
+                  interestRate: null,
+                  termMonths: null,
+                  startDate: null,
+                ),
+            ]);
+        when(() => liabilitiesApi.listPayments(any())).thenAnswer((_) async => []);
+        when(() => liabilitiesApi.delete(any())).thenAnswer((_) async {});
+      });
+
+      Future<void> openHub(WidgetTester tester) async {
+        _useTallView(tester);
+        await pumpApp(
+          tester,
+          const DashboardScreen(),
+          overrides: [
+            ...overrides(),
+            assetsApiProvider.overrideWithValue(assetsApi),
+            liabilitiesApiProvider.overrideWithValue(liabilitiesApi),
+          ],
+          useAppTheme: true,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('home-net-worth')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> deleteAsset(WidgetTester tester, String name) async {
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back(WidgetTester tester) async {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('an asset leaves the hub and Home totals, and Undo puts it back', (tester) async {
+        await openHub(tester);
+        await tester.tap(find.byKey(const Key('net-worth-assets')));
+        await tester.pumpAndSettle();
+        await deleteAsset(tester, 'Wallet');
+        await back(tester);
+
+        expect(inRow('net-worth-assets', 600), findsOneWidget);
+        expect(find.text(HeroMetricCard.wholeRand(formatZAR(Decimal.fromInt(300)))), findsOneWidget);
+        await back(tester);
+        expect(inRow('home-net-worth', 300), findsOneWidget);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(inRow('home-net-worth', 700), findsOneWidget);
+        verifyNever(() => assetsApi.delete(any()));
+      });
+
+      testWidgets('a liability leaves the hub totals, and a failed delete puts it back', (tester) async {
+        when(() => liabilitiesApi.delete(any()))
+            .thenThrow(const ApiError(statusCode: 500, message: 'Server said no'));
+        await openHub(tester);
+        await tester.tap(find.byKey(const Key('net-worth-liabilities')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Card'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Edit liability'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        await back(tester);
+
+        expect(inRow('net-worth-liabilities', 200), findsOneWidget);
+        expect(find.text(HeroMetricCard.wholeRand(formatZAR(Decimal.fromInt(800)))), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Server said no'), findsOneWidget);
+        expect(inRow('net-worth-liabilities', 300), findsOneWidget);
+      });
+
+      testWidgets('once sent, the refreshed server figure is not reduced twice', (tester) async {
+        await openHub(tester);
+        await tester.tap(find.byKey(const Key('net-worth-assets')));
+        await tester.pumpAndSettle();
+        await deleteAsset(tester, 'Wallet');
+        await back(tester);
+
+        final refetch = Completer<NetWorthSummary>();
+        when(() => mockSummariesApi.netWorth()).thenAnswer((_) => refetch.future);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        verify(() => assetsApi.delete('a1')).called(1);
+        expect(inRow('net-worth-assets', 600), findsOneWidget, reason: 'no flash of the old total while refetching');
+
+        refetch.complete(summary(600, 300));
+        await tester.pumpAndSettle();
+        expect(inRow('net-worth-assets', 600), findsOneWidget);
+      });
     });
   });
 

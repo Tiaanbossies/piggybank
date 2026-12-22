@@ -7,8 +7,10 @@ import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
+import '../../summaries/providers/pending_net_worth.dart';
 import '../models/asset.dart';
 import '../providers/assets_provider.dart';
 
@@ -44,7 +46,9 @@ class AssetsScreen extends ConsumerWidget {
           child: SkeletonSwitcher(child: assetsAsync.when(
             loading: () => const SkeletonPage(),
             error: (err, _) => Center(child: Text(err is ApiError ? err.message : 'Failed to load assets')),
-            data: (assets) {
+            data: (all) {
+              final hidden = ref.watch(pendingDeletesProvider);
+              final assets = all.where((a) => !hidden.contains(a.id)).toList();
               if (assets.isEmpty) {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16 + _kFabClearance),
@@ -57,7 +61,10 @@ class AssetsScreen extends ConsumerWidget {
                 children: [
                   HeroMetricCard(label: 'Total assets', value: formatZAR(total)),
                   const SizedBox(height: 24),
-                  GroupCard(children: [for (final asset in assets) _AssetRow(asset: asset)]),
+                  // A deleted row stays while it slides out (M15), and grows back on Undo.
+                  GroupCard(
+                    children: [for (final asset in all) DeleteExit(id: asset.id, child: _AssetRow(asset: asset))],
+                  ),
                 ],
               );
             },
@@ -108,7 +115,6 @@ class _AssetSheetState extends ConsumerState<_AssetSheet> {
   late final TextEditingController _institutionController;
   late AssetType _assetType;
   bool _submitting = false;
-  bool _deleting = false;
   String? _error;
 
   @override
@@ -162,27 +168,25 @@ class _AssetSheetState extends ConsumerState<_AssetSheet> {
     }
   }
 
-  Future<void> _delete() async {
+  /// Undo instead of a confirm (DESIGN.md, Motion).
+  void _delete() {
     final existing = widget.existing;
     if (existing == null) return;
-    setState(() {
-      _deleting = true;
-      _error = null;
-    });
-    try {
-      await ref.read(assetsApiProvider).delete(existing.id);
-      ref.invalidate(assetsProvider);
-      if (mounted) Navigator.of(context).pop();
-    } on ApiError catch (e) {
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
+    deferNetWorthDelete(
+      context,
+      id: existing.id,
+      name: existing.name,
+      asset: existing.currentValue,
+      commit: (c) async {
+        await c.read(assetsApiProvider).delete(existing.id);
+        c.invalidate(assetsProvider);
+      },
+    );
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final busy = _submitting || _deleting;
     return Padding(
       padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
@@ -219,13 +223,13 @@ class _AssetSheetState extends ConsumerState<_AssetSheet> {
             ],
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: busy ? null : _submit,
+              onPressed: _submitting ? null : _submit,
               child: _submitting ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
             ),
             if (widget.existing != null) ...[
               const SizedBox(height: 12),
               TextButton(
-                onPressed: busy ? null : _delete,
+                onPressed: _submitting ? null : _delete,
                 child: Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             ],

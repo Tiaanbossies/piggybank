@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/deferred_delete.dart';
 import '../../assets/models/asset.dart';
 import '../../assets/providers/assets_provider.dart';
 import '../models/policy.dart';
@@ -348,7 +349,8 @@ class _AssetPicker extends ConsumerWidget {
     final isCar = assetType == AssetType.vehicle;
     final assets = ref.watch(assetsProvider).valueOrNull;
     if (assets == null) return const SizedBox.shrink();
-    final matching = assets.where((a) => a.assetType == assetType).toList();
+    final hidden = ref.watch(pendingDeletesProvider);
+    final matching = assets.where((a) => a.assetType == assetType && !hidden.contains(a.id)).toList();
     if (matching.isEmpty) {
       final semantic = Theme.of(context).extension<AppSemanticColors>();
       return Padding(

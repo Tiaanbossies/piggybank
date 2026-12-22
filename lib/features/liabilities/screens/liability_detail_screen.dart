@@ -29,6 +29,12 @@ void refreshAfterPayment(WidgetRef ref, String liabilityId) {
     ..invalidate(netWorthHistoryProvider);
 }
 
+/// Deleting from the sheet leaves this screen too, back to the list and its Undo.
+Future<void> _editLiability(BuildContext context, Liability liability) async {
+  final deleted = await showLiabilitySheet(context, existing: liability);
+  if (deleted == true && context.mounted) Navigator.of(context).pop();
+}
+
 String _formatDate(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -67,7 +73,7 @@ class LiabilityDetailScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Edit liability',
-            onPressed: () => showLiabilitySheet(context, existing: liability),
+            onPressed: () => _editLiability(context, liability),
           ),
         ],
       ),
@@ -201,7 +207,7 @@ class _ReviewBannerState extends ConsumerState<_ReviewBanner> {
                   child: const Text('Balance is right'),
                 ),
                 FilledButton.tonal(
-                  onPressed: _busy ? null : () => showLiabilitySheet(context, existing: widget.liability),
+                  onPressed: _busy ? null : () => _editLiability(context, widget.liability),
                   child: const Text('Update balance'),
                 ),
               ],

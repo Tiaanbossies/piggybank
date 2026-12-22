@@ -38,6 +38,7 @@ import '../../networth/screens/net_worth_screen.dart';
 import '../../notifications/screens/notifications_inbox_screen.dart';
 import '../../plan/screens/plan_screen.dart';
 import '../../savings/providers/savings_provider.dart';
+import '../../summaries/providers/pending_net_worth.dart';
 import '../../summaries/providers/summaries_provider.dart';
 import '../../transactions/category_icons.dart';
 import '../../transactions/providers/transactions_provider.dart';
@@ -465,10 +466,11 @@ class _NetWorthCard extends ConsumerWidget {
     final netWorth = ref.watch(netWorthProvider);
     final trend = netWorthTrendText(ref);
     final value = netWorth.when(
-      data: (n) => formatZAR(n.netWorth),
+      data: (n) => formatZAR(withoutPendingDeletes(ref, n).netWorth),
       loading: () => '—',
       error: (_, _) => "Couldn't load",
     );
+    final fetched = netWorth.valueOrNull;
     final t = context.tokens;
     return GroupCard(
       children: [
@@ -487,7 +489,7 @@ class _NetWorthCard extends ConsumerWidget {
                 // The figure crossfades when it changes (M22).
                 CrossfadeDigits(
                   text: value,
-                  amount: netWorth.valueOrNull?.netWorth.toDouble() ?? 0,
+                  amount: fetched == null ? 0 : withoutPendingDeletes(ref, fetched).netWorth.toDouble(),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(color: t.ink),
                 ),
                 Icon(Icons.chevron_right, color: t.muted),

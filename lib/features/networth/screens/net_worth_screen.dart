@@ -16,6 +16,7 @@ import '../../accounts/screens/accounts_screen.dart';
 import '../../assets/screens/assets_screen.dart';
 import '../../calculators/screens/calculators_screen.dart';
 import '../../liabilities/screens/liabilities_screen.dart';
+import '../../summaries/providers/pending_net_worth.dart';
 import '../../summaries/providers/summaries_provider.dart';
 
 /// "+2.4% this month"-style trend text, backed by the daily snapshot job
@@ -51,7 +52,8 @@ class NetWorthScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final netWorthAsync = ref.watch(netWorthProvider);
-    final summary = netWorthAsync.valueOrNull;
+    final fetched = netWorthAsync.valueOrNull;
+    final summary = fetched == null ? null : withoutPendingDeletes(ref, fetched);
 
     final t = context.tokens;
     void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -78,11 +80,11 @@ class NetWorthScreen extends ConsumerWidget {
                     message: err is ApiError ? err.message : 'Failed to load net worth',
                     onRetry: () => ref.invalidate(netWorthProvider),
                   ),
-                  data: (netWorth) => HeroMetricCard(
+                  data: (_) => HeroMetricCard(
                     key: const ValueKey('data'),
                     label: 'Net worth',
-                    value: formatZAR(netWorth.netWorth),
-                    amount: netWorth.netWorth.toDouble(),
+                    value: formatZAR(summary!.netWorth),
+                    amount: summary.netWorth.toDouble(),
                     deltaText: netWorthTrendText(ref),
                   ),
                 ),

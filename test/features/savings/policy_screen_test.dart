@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:piggybank/core/api/api_error.dart';
@@ -13,6 +14,7 @@ import 'package:piggybank/features/savings/models/policy.dart';
 import 'package:piggybank/features/savings/models/savings.dart';
 import 'package:piggybank/features/savings/providers/savings_provider.dart';
 import 'package:piggybank/features/savings/screens/policy_screen.dart';
+import 'package:piggybank/shared/widgets/deferred_delete.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../test_helpers/pump_app.dart';
@@ -156,6 +158,16 @@ void main() {
 
       await chooseType(tester, 'Building');
       expect(find.byKey(const Key('policy-asset')), findsOneWidget);
+    });
+
+    testWidgets('an asset whose delete can still be undone is not offered', (tester) async {
+      await pump(tester);
+      await chooseType(tester, 'Building');
+      final container = ProviderScope.containerOf(tester.element(find.byType(PolicyScreen)));
+      container.read(pendingDeletesProvider.notifier).state = {'a-house'};
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('policy-asset')), findsNothing);
     });
 
     testWidgets('saving without the make says so and sends nothing', (tester) async {
