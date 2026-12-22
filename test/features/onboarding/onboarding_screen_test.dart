@@ -1,15 +1,21 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:piggybank/core/api/api_error.dart';
 import 'package:piggybank/core/auth/auth_api.dart';
 import 'package:piggybank/core/auth/auth_controller.dart';
 import 'package:piggybank/core/auth/auth_state.dart';
 import 'package:piggybank/core/auth/onboarding_store.dart';
 import 'package:piggybank/core/auth/secure_storage.dart';
 import 'package:piggybank/core/auth/user.dart';
+import 'package:piggybank/core/format/money.dart';
+import 'package:piggybank/features/budgets/data/budgets_api.dart';
+import 'package:piggybank/features/budgets/models/budget.dart';
+import 'package:piggybank/features/budgets/providers/budgets_provider.dart';
 import 'package:piggybank/features/onboarding/screens/onboarding_screen.dart';
 import 'package:piggybank/features/onboarding/widgets/penny_avatar.dart';
 import 'package:piggybank/shared/widgets/mascot_moment.dart';
@@ -22,20 +28,25 @@ class MockLocalAuthentication extends Mock implements LocalAuthentication {}
 
 class MockOnboardingStore extends Mock implements OnboardingStore {}
 
+class MockBudgetsApi extends Mock implements BudgetsApi {}
+
 const _user = User(id: 'u1', email: 'a@b.com', fullName: 'A B', role: 'user', isActive: true);
 
 const _pageTitles = [
   "Hi, I'm Penny",
   'Your day at a glance',
   "You're all set",
+  'One number for the month',
 ];
 
 void main() {
   late MockOnboardingStore mockOnboardingStore;
+  late MockBudgetsApi mockBudgets;
   late AuthController authController;
 
   setUp(() async {
     mockOnboardingStore = MockOnboardingStore();
+    mockBudgets = MockBudgetsApi();
     when(() => mockOnboardingStore.isPending(any())).thenReturn(false);
     when(() => mockOnboardingStore.clearPending(any())).thenAnswer((_) async {});
     final mockSecureStorage = MockSecureStorage();
@@ -59,7 +70,10 @@ void main() {
 
   Widget buildScreen() {
     return ProviderScope(
-      overrides: [authControllerProvider.overrideWith((ref) => authController)],
+      overrides: [
+        authControllerProvider.overrideWith((ref) => authController),
+        budgetsApiProvider.overrideWithValue(mockBudgets),
+      ],
       child: const MaterialApp(home: OnboardingScreen()),
     );
   }
@@ -113,21 +127,104 @@ void main() {
     verify(() => mockOnboardingStore.clearPending('u1')).called(1);
   });
 
-  testWidgets('Get started only appears on the final page and calls completeOnboarding', (tester) async {
+  testWidgets('Save pot appears only on the pot page, reached by Next after the tour', (tester) async {
     await tester.pumpWidget(buildScreen());
     await tester.pump(const Duration(milliseconds: 300));
 
     for (var i = 0; i < _pageTitles.length - 1; i++) {
-      expect(find.text('Get started'), findsNothing, reason: 'page $i');
+      expect(find.text('Save pot'), findsNothing, reason: 'page $i');
       await tapNext(tester);
     }
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Save pot'), findsOneWidget);
+    expect(find.text('Skip for now'), findsOneWidget);
+    expect(find.text('Get started'), findsNothing);
+  });
 
-    await tester.tap(find.text('Get started'));
-    await tester.pump();
-    await tester.pump();
+  group('pot step (DEC-026)', () {
+    Budget budget() => Budget(
+          id: 'b1',
+          month: DateTime(2026, 10),
+          totalBudget: Decimal.parse('1245.50'),
+          category: null,
+          parentBudgetId: null,
+        );
 
-    verify(() => mockOnboardingStore.clearPending('u1')).called(1);
+    Future<void> goToPot(WidgetTester tester) async {
+      await tester.pumpWidget(buildScreen());
+      await tester.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < _pageTitles.length - 1; i++) {
+        await tapNext(tester);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(WidgetTester tester, String typed) async {
+      await tester.enterText(find.byKey(const Key('pot-field')), typed);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Save pot'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('submit: one budget for this month with the typed pot, then the tour ends', (tester) async {
+      when(() => mockBudgets.create(month: any(named: 'month'), totalBudget: any(named: 'totalBudget')))
+          .thenAnswer((_) async => budget());
+      await goToPot(tester);
+
+      await submit(tester, 'R 1 245,50');
+
+      expect(find.text(formatZAR('1245.50')), findsOneWidget, reason: 'canonical preview');
+      final month = verify(() => mockBudgets.create(month: captureAny(named: 'month'), totalBudget: '1245.50'))
+          .captured
+          .single as DateTime;
+      expect(month.day, 1);
+      verify(() => mockOnboardingStore.clearPending('u1')).called(1);
+    });
+
+    testWidgets('Skip for now ends the tour without a budget call, so Home shows set-a-budget', (tester) async {
+      await goToPot(tester);
+
+      await tester.tap(find.byKey(const Key('pot-skip')));
+      await tester.pump();
+      await tester.pump();
+
+      verify(() => mockOnboardingStore.clearPending('u1')).called(1);
+      verifyNever(() => mockBudgets.create(month: any(named: 'month'), totalBudget: any(named: 'totalBudget')));
+    });
+
+    testWidgets('an amount that is not a positive pot is refused, and nothing is sent', (tester) async {
+      await goToPot(tester);
+
+      await submit(tester, '0');
+
+      expect(find.text('Enter the amount, like R 1 245,50.'), findsOneWidget);
+      verifyNever(() => mockBudgets.create(month: any(named: 'month'), totalBudget: any(named: 'totalBudget')));
+      verifyNever(() => mockOnboardingStore.clearPending(any()));
+    });
+
+    testWidgets('offline: the typed pot is kept with an inline retry and Skip; a retry saves once', (tester) async {
+      var calls = 0;
+      when(() => mockBudgets.create(month: any(named: 'month'), totalBudget: any(named: 'totalBudget')))
+          .thenAnswer((_) async {
+        calls++;
+        if (calls == 1) throw const ApiError(statusCode: 0, message: 'offline');
+        return budget();
+      });
+      await goToPot(tester);
+
+      await submit(tester, '900');
+
+      expect(find.text("Couldn't save your pot. Check your connection and try again."), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, 'Try again'), findsOneWidget);
+      expect(find.byKey(const Key('pot-skip')), findsOneWidget);
+      expect(tester.widget<TextFormField>(find.byKey(const Key('pot-field'))).controller!.text, '900');
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Try again'));
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(find.byKey(const Key('pot-error')), findsNothing);
+      verify(() => mockOnboardingStore.clearPending('u1')).called(1);
+    });
   });
 
   testWidgets('page-dot indicator reflects the current page index', (tester) async {

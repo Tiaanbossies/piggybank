@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:piggybank/core/api/api_error.dart';
+import 'package:piggybank/core/observability/home_usage_counters.dart';
 import 'package:piggybank/features/accounts/data/accounts_api.dart';
 import 'package:piggybank/features/accounts/models/account.dart';
 import 'package:piggybank/features/accounts/providers/accounts_provider.dart';
@@ -23,6 +24,8 @@ import '../../../test_helpers/pump_app.dart';
 class _MockTransactionsApi extends Mock implements TransactionsApi {}
 
 class _MockAccountsApi extends Mock implements AccountsApi {}
+
+class _MockCounters extends Mock implements HomeUsageCounters {}
 
 Transaction _tx(String category, {String id = 'x'}) => Transaction(
       id: id,
@@ -66,6 +69,7 @@ class _Host extends StatelessWidget {
 void main() {
   late _MockTransactionsApi mockApi;
   late _MockAccountsApi mockAccountsApi;
+  late _MockCounters mockCounters;
 
   setUpAll(() {
     registerCommonFallbackValues();
@@ -75,6 +79,7 @@ void main() {
   List<Override> overrides() => [
         transactionsApiProvider.overrideWithValue(mockApi),
         accountsApiProvider.overrideWithValue(mockAccountsApi),
+        homeUsageCountersProvider.overrideWithValue(mockCounters),
       ];
 
   void stubCreate() {
@@ -92,6 +97,7 @@ void main() {
   setUp(() {
     mockApi = _MockTransactionsApi();
     mockAccountsApi = _MockAccountsApi();
+    mockCounters = _MockCounters();
     when(() => mockAccountsApi.list(includeInactive: any(named: 'includeInactive'))).thenAnswer((_) async => [_cash]);
     // History the chips rank from: Groceries ×3, Coffee ×2, Fuel ×1.
     when(() => mockApi.list(transactionType: any(named: 'transactionType'), limit: 200)).thenAnswer(
@@ -290,6 +296,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(haptics, isEmpty);
+  });
+
+  testWidgets('DEC-027: a save the server acknowledged counts one log', (tester) async {
+    stubCreate();
+    await openSheet(tester);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (ZAR)'), '38.50');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Coffee'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    verify(() => mockCounters.logSaved()).called(1);
+  });
+
+  testWidgets('DEC-027: a failed save counts nothing', (tester) async {
+    when(() => mockApi.create(
+          transactionType: any(named: 'transactionType'),
+          category: any(named: 'category'),
+          amount: any(named: 'amount'),
+          transactionDate: any(named: 'transactionDate'),
+          accountId: any(named: 'accountId'),
+          merchantName: any(named: 'merchantName'),
+          notes: any(named: 'notes'),
+        )).thenAnswer((_) async => throw const ApiError(statusCode: 500, message: 'boom'));
+    await openSheet(tester);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (ZAR)'), '38.50');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Coffee'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    verifyNever(() => mockCounters.logSaved());
   });
 
   group('closing (QA C11)', () {

@@ -11,6 +11,7 @@ import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/chatbot/screens/chatbot_screen.dart';
 import '../../features/consent/screens/consent_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
+import '../../features/dashboard/widgets/home_visit_scope.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/plan/screens/plan_screen.dart';
 import '../../features/portfolios/screens/invest_screen.dart';
@@ -64,7 +65,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           AppShell(navigationShell: navigationShell),
         ),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/', builder: (context, state) => const DashboardScreen())]),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/', builder: (context, state) => const HomeVisitScope(child: DashboardScreen()))],
+          ),
           StatefulShellBranch(
             routes: [GoRoute(path: '/transactions', builder: (context, state) => const TransactionsScreen())],
           ),

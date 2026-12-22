@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/observability/home_usage_counters.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/saved_highlight.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -146,6 +147,8 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
           notes: notes.isEmpty ? null : notes,
         );
         markSaved(ref, created.id, haptic: widget.haptic);
+        // DEC-027: counted only after the server acknowledged the create.
+        ref.read(homeUsageCountersProvider).logSaved();
         await ref.read(lastUsedAccountProvider.notifier).remember(accountId);
       } else {
         await api.update(
