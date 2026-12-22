@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -593,6 +595,8 @@ void main() {
 
   group('Needs attention', () {
     testWidgets('an over-budget category beats an in-progress goal', (tester) async {
+      // The envelopes now sit above this card, so it needs the tall view to build.
+      _useTallView(tester);
       stubDefaults(
         goals: [_goal(id: 'g1', name: 'Emergency fund')],
         budgets: [_budget(id: 'b1', category: 'Groceries'), _budget(id: 'b2', category: 'Dining Out', overBudget: true)],
@@ -739,8 +743,9 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
+      // DEC-017: the envelopes follow the hero with the 24 dp section gap.
       final hero = tester.getRect(find.byType(LeftToSpendHero));
-      expect(top(tester, find.byKey(const Key('home-savings'))) - hero.bottom, AppSpace.sectionGap);
+      expect(top(tester, find.byKey(const Key('home-vessels'))) - hero.bottom, AppSpace.sectionGap);
     });
 
     testWidgets('no Penny on Home when neither moment applies', (tester) async {
@@ -797,11 +802,16 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byKey(const Key('home-list')), const Offset(0, -4000));
+      // The list builds rows lazily, so scroll until the last one exists.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('home-recent-t4')),
+        300,
+        scrollable: find.descendant(of: find.byKey(const Key('home-list')), matching: find.byType(Scrollable)),
+      );
       await tester.pumpAndSettle();
       final last = tester.getRect(find.byKey(const ValueKey('home-recent-t4')));
-      final fab = tester.getRect(find.byType(FloatingActionButton));
-      expect(last.bottom, lessThanOrEqualTo(fab.top));
+      final logBar = tester.getRect(find.byKey(const Key('home-log-button')));
+      expect(last.bottom, lessThanOrEqualTo(logBar.top));
       expect(find.byKey(const ValueKey('home-recent-t4')).hitTestable(), findsOneWidget);
     });
 
@@ -1061,12 +1071,125 @@ void main() {
     });
   });
 
+  group('Home redesign (DEC-017, DEC-021, DEC-022)', () {
+    testWidgets('envelopes stack in one column, most recently used first (DEC-006)', (tester) async {
+      _useTallView(tester);
+      stubDefaults(
+        budgets: [
+          _budget(id: 'b1', category: 'Groceries'),
+          _budget(id: 'b2', category: 'Dining Out'),
+          _budget(id: 'b3', category: 'Transport'),
+        ],
+        // Dining Out was spent on most recently, then Groceries.
+        recentTransactions: [
+          _transaction(id: 't0', category: 'Dining Out'),
+          _transaction(id: 't1', category: 'Groceries'),
+        ],
+      );
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final dining = tester.getTopLeft(find.text('Dining Out')).dy;
+      final groceries = tester.getTopLeft(find.text('Groceries')).dy;
+      final transport = tester.getTopLeft(find.text('Transport')).dy;
+      expect(dining, lessThan(groceries));
+      expect(groceries, lessThan(transport));
+      // One column: every name starts at the same x.
+      expect(tester.getTopLeft(find.text('Transport')).dx, tester.getTopLeft(find.text('Dining Out')).dx);
+    });
+
+    testWidgets('envelope tiles carry the shared tonal fill with no shadow or border (DEC-021)', (tester) async {
+      _useTallView(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final tiles = tester.widgetList<Material>(
+        find.descendant(of: find.byKey(const Key('home-vessels')), matching: find.byType(Material)),
+      );
+      expect(tiles, isNotEmpty);
+      expect(tiles.every((m) => m.elevation == 0), isTrue);
+      expect(tiles.any((m) => m.color == AppTokens.light.surfaceRaised), isTrue);
+    });
+
+    testWidgets('an over-budget envelope says so in words, not colour alone (DEC-017)', (tester) async {
+      _useTallView(tester);
+      stubDefaults(
+        budgets: [_budget(id: 'b1', category: 'Dining Out', overBudget: true, remaining: -180)],
+      );
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('−${formatZAR(180)} over'), findsOneWidget);
+    });
+
+    testWidgets('tapping an envelope opens Plan on Budgets', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
+      await pumpRouted(tester);
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Plan route'), findsOneWidget);
+      final container = ProviderScope.containerOf(tester.element(find.text('Plan route')));
+      expect(container.read(planSegmentProvider), PlanSegment.budgets);
+    });
+
+    testWidgets('the log control is pinned 48 dp tall, at least 8 dp below the list (DEC-022)', (tester) async {
+      _useTallView(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final button = tester.getRect(find.byKey(const Key('home-log-button')));
+      final list = tester.getRect(find.byKey(const Key('home-list')));
+      expect(button.height, greaterThanOrEqualTo(48));
+      expect(button.top - list.bottom, greaterThanOrEqualTo(8));
+    });
+
+    testWidgets('Home status bar icons are dark on the light canvas', (tester) async {
+      stubDefaults();
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(region.value.statusBarIconBrightness, Brightness.dark);
+      expect(region.value.statusBarColor, Colors.transparent);
+      final bar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(bar.systemOverlayStyle?.statusBarIconBrightness, Brightness.dark);
+    });
+
+    testWidgets('Loan calculators is no longer on Home', (tester) async {
+      stubDefaults();
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loan calculators'), findsNothing);
+      expect(find.byKey(const Key('home-calculators')), findsNothing);
+    });
+
+    test('envelope text clears 4.5:1 on the tonal fill in both modes (DEC-021)', () {
+      double contrast(Color a, Color b) {
+        final l1 = a.computeLuminance();
+        final l2 = b.computeLuminance();
+        return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+      }
+
+      for (final t in [AppTokens.light, AppTokens.dark]) {
+        for (final ink in [t.ink, t.muted, t.danger]) {
+          expect(contrast(ink, t.surfaceRaised), greaterThanOrEqualTo(4.5));
+        }
+      }
+    });
+  });
+
   group('Quick add', () {
     testWidgets('the Add button opens the add-transaction sheet from Home', (tester) async {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.tap(find.byKey(const Key('home-log-button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(TransactionSheet), findsOneWidget);
@@ -1077,7 +1200,7 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.tap(find.byKey(const Key('home-log-button')));
       await tester.pumpAndSettle();
 
       expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isTrue);
@@ -1092,7 +1215,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add'));
+      await tester.tap(find.byKey(const Key('home-log-button')));
       await tester.pumpAndSettle();
 
       expect(tester.widget<TransactionSheet>(find.byType(TransactionSheet)).haptic, isFalse);

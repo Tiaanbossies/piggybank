@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_motion.dart';
@@ -25,10 +26,16 @@ class TabAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.titleLeading,
     this.actions = const [],
     this.bottom,
+    this.systemOverlayStyle,
     super.key,
   });
 
   final String title;
+
+  /// Forces the status bar icon style. Null keeps the default, which reads
+  /// the bar's own (transparent) colour and so picks light icons on a light
+  /// canvas. Home passes this to fix that (smoke test, v1.0.19+20).
+  final SystemUiOverlayStyle? systemOverlayStyle;
 
   /// A muted second line under [title] (Penny's "Ask me anything…").
   final String? subtitle;
@@ -106,6 +113,7 @@ class _TabAppBarState extends State<TabAppBar> with SingleTickerProviderStateMix
     final text = Theme.of(context).textTheme;
     final bar = AppBar(
       backgroundColor: Colors.transparent,
+      systemOverlayStyle: widget.systemOverlayStyle,
       leading: IconButton(
         key: const Key('tab-app-bar-avatar'),
         tooltip: 'Settings',
