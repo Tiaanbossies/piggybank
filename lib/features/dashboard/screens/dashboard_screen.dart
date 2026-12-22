@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -22,12 +23,10 @@ import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/icon_chip.dart';
 import '../../../shared/widgets/mascot_moment.dart';
 import '../../../shared/widgets/progress_card.dart';
-import '../../../shared/widgets/shrinking_fab.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/tab_app_bar.dart';
 import '../../budgets/models/budget.dart';
 import '../../budgets/providers/budgets_provider.dart';
-import '../../calculators/screens/calculators_screen.dart';
 import '../../detection/providers/detection_provider.dart';
 import '../../detection/screens/detection_settings_screen.dart';
 import '../../detection/widgets/review_banner.dart';
@@ -63,9 +62,17 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
+    final light = Theme.of(context).brightness == Brightness.light;
+    // Dark status bar icons on the light canvas, light icons on the dark one
+    // (smoke test, v1.0.19+20). The app bar gets the same style below.
+    final overlay = (light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light).copyWith(
+      statusBarColor: Colors.transparent,
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: Scaffold(
       // The bell is back, with an inbox behind it now (QA C12).
-      appBar: const TabAppBar(title: 'Piggybank', actions: [NotificationBell()]),
+      appBar: TabAppBar(title: 'Piggybank', actions: const [NotificationBell()], systemOverlayStyle: overlay),
       body: SafeArea(
         child: AppRefresh(
           onRefresh: () async {
@@ -82,11 +89,12 @@ class DashboardScreen extends ConsumerWidget {
           // Visual spec §4.1: a fixed order, with a 24 dp gap between
           // sections so Recent reads as its own section, not the end of the
           // page (S5). Cards carry a 12 dp bottom margin, so the gaps below
-          // top that up to 24. The bottom inset clears the Add button (S11).
+          // top that up to 24. The log control is pinned below this list
+          // (DEC-022), so the list ends above it and needs no extra inset.
           child: ListView(
             key: const Key('home-list'),
             primary: true,
-            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.fabInset),
+            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.s16),
             children: const [
               _FirstRunCard(),
               _UpdateBanner(),
@@ -95,6 +103,8 @@ class DashboardScreen extends ConsumerWidget {
               ReviewBanner(),
               LeftToSpendHero(),
               SizedBox(height: AppSpace.sectionGap),
+              // Envelopes, single column on the canvas (DEC-017, DEC-021).
+              _VesselTiles(),
               _SavingsCard(),
               _NetWorthCard(),
               _NeedsAttention(),
@@ -105,15 +115,155 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
       // Quick add (UX plan item 2, decision D2): the cash coffee gets logged
-      // from where the day starts, not three screens down Transactions. It
-      // folds to its icon while Home scrolls down (M42).
-      floatingActionButton: Builder(
-        builder: (context) => ShrinkingFab(
-          controller: PrimaryScrollController.of(context),
-          icon: Icons.add,
-          label: 'Add',
-          // A log from Home: one light haptic on a persisted save (DEC-024).
-          onPressed: () => showTransactionSheet(context, haptic: ref.read(homeLogHapticProvider)),
+      // from where the day starts. Pinned in the bottom thumb zone (DEC-022),
+      // above the shell's bottom nav, so it never sits on See all or a row.
+      bottomNavigationBar: const _HomeLogBar(),
+      ),
+    );
+  }
+}
+
+/// The primary log control, pinned in the thumb zone (DEC-022). Full width,
+/// 48 dp tall, 8 dp clear of the list above and the nav below. A log from
+/// Home buzzes once on a persisted save (DEC-024).
+class _HomeLogBar extends ConsumerWidget {
+  const _HomeLogBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.s8),
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton.icon(
+            key: const Key('home-log-button'),
+            onPressed: () => showTransactionSheet(context, haptic: ref.read(homeLogHapticProvider)),
+            icon: const Icon(Icons.add),
+            label: const Text('Add'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The envelopes, one per top-level budget, stacked in one column on the
+/// canvas (DEC-017). Each is a borderless, shadowless tonal tile (DEC-021).
+/// Ordered with the most recently used vessel first (DEC-006), read from the
+/// recent transactions. Hidden while loading or failed: the hero already
+/// carries the state and any error.
+class _VesselTiles extends ConsumerWidget {
+  const _VesselTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final budgets = ref.watch(currentMonthBudgetProgressProvider).valueOrNull;
+    if (budgets == null) return const SizedBox.shrink();
+    final topLevel = budgets.where((b) => b.parentBudgetId == null).toList();
+    if (topLevel.isEmpty) return const SizedBox.shrink();
+
+    // Most recent first: the category of each recent transaction, newest
+    // first, moves its vessel up. Vessels with no recent activity keep the
+    // budget order below the active ones.
+    final recent = ref.watch(recentTransactionsProvider).valueOrNull?.items ?? const [];
+    final rank = <String, int>{};
+    for (final (i, tx) in recent.indexed) {
+      rank.putIfAbsent(tx.category, () => i);
+    }
+    int rankOf(BudgetProgress b) => rank[b.category] ?? (1 << 20);
+    final ordered = [...topLevel]..sort((a, b) => rankOf(a).compareTo(rankOf(b)));
+
+    return Column(
+      key: const Key('home-vessels'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final b in ordered)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
+            child: _VesselTile(budget: b),
+          ),
+      ],
+    );
+  }
+}
+
+/// One envelope: name left, the amount left right (tabular figures), a thin
+/// bar under. Over reads as text ("−R 180,00 over") as well as the bar's
+/// colour, so colour never carries the state alone (DEC-017).
+class _VesselTile extends ConsumerWidget {
+  const _VesselTile({required this.budget});
+
+  final BudgetProgress budget;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final name = budget.category ?? 'Total';
+    final over = budget.overBudget;
+    final amount = over ? '−${formatZAR(budget.remaining.abs())} over' : '${formatZAR(budget.remaining)} left';
+    final value = (budget.pctUsed / 100).clamp(0.0, 1.0);
+
+    return Semantics(
+      button: true,
+      label: '$name, $amount, ${over ? 'over budget' : 'on track'}',
+      excludeSemantics: true,
+      child: Material(
+        // The shared tonal fill (DEC-021): no border, no shadow.
+        color: t.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            ref.read(planSegmentProvider.notifier).state = PlanSegment.budgets;
+            context.go('/plan');
+          },
+          // At least 48 dp tall: the tile is 64 dp with its padding.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.cardPad, vertical: AppSpace.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: text.titleSmall?.copyWith(color: t.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.s8),
+                      Text(
+                        amount,
+                        style: text.labelLarge?.copyWith(
+                          color: over ? t.danger : t.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 6,
+                      backgroundColor: t.sunk,
+                      color: over ? t.danger : t.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -344,17 +494,6 @@ class _NetWorthCard extends ConsumerWidget {
               ],
             ),
             onTap: open,
-          ),
-        ),
-        // One tap from Home, not two via Net worth: the calculators were
-        // hard to find there (QA D9).
-        GroupRow(
-          key: const Key('home-calculators'),
-          leadingIcon: Icons.calculate_outlined,
-          title: 'Loan calculators',
-          trailing: Icon(Icons.chevron_right, color: t.muted),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CalculatorsScreen()),
           ),
         ),
       ],

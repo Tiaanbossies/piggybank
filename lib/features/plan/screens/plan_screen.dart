@@ -10,6 +10,7 @@ import '../../../shared/widgets/sliding_segments.dart';
 import '../../../shared/widgets/tab_app_bar.dart';
 import '../../budgets/providers/budgets_provider.dart';
 import '../../budgets/screens/budgets_screen.dart';
+import '../../calculators/screens/calculators_screen.dart';
 import '../../goals/providers/goals_provider.dart';
 import '../../goals/screens/goals_screen.dart';
 import '../../savings/screens/savings_plan_screen.dart';
@@ -74,6 +75,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       appBar: TabAppBar(
         title: 'Plan',
         bottom: segment == PlanSegment.budgets ? const BudgetMonthSwitcher() : null,
+        // Loan calculators moved off Home (DEC-017): still one tap from Plan.
+        actions: [
+          IconButton(
+            key: const Key('plan-calculators'),
+            tooltip: 'Loan calculators',
+            icon: const Icon(Icons.calculate_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CalculatorsScreen())),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
