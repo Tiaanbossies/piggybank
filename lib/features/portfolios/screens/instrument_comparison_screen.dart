@@ -142,6 +142,8 @@ class _InstrumentComparisonScreenState extends ConsumerState<InstrumentCompariso
                             label: Text(
                               entry.loading ? '${entry.ticker} …' : (entry.error != null ? '${entry.ticker} ⚠' : entry.ticker),
                             ),
+                            // Tapping a failed chip retries just that ticker.
+                            onPressed: entry.error == null ? null : () => controller.retryTicker(entry.id),
                             onDeleted: () => controller.removeTicker(entry.id),
                           ),
                         ),

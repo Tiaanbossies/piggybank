@@ -48,6 +48,34 @@ void main() {
     });
   });
 
+  group('Retry on a failed chip', () {
+    testWidgets('tapping a failed chip retries just that ticker', (tester) async {
+      var calls = 0;
+      when(() => mockApi.tickerHistory(any(), period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
+          .thenAnswer((_) {
+        calls++;
+        if (calls == 1) {
+          return Future<TickerHistory>.error(const ApiError(statusCode: 503, message: 'Market data unavailable'));
+        }
+        return Future.value(_history('TSLA'));
+      });
+
+      await pumpScreen(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Ticker'), 'tsla');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.widgetWithText(InputChip, 'TSLA ⚠'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(InputChip, 'TSLA ⚠'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.widgetWithText(InputChip, 'TSLA'), findsOneWidget);
+      expect(calls, 2);
+    });
+  });
+
   group('Failed ticker lookup', () {
     testWidgets('shows the error via a SnackBar and marks the chip with a warning', (tester) async {
       when(() => mockApi.tickerHistory(any(), period: any(named: 'period'), cancelToken: any(named: 'cancelToken')))
