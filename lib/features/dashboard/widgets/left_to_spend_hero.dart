@@ -73,8 +73,10 @@ class _LeftToSpendHeroState extends ConsumerState<LeftToSpendHero> {
 
     final fresh = state.valueOrNull;
     if (fresh != null) _lastShown = fresh;
-    if (state.hasValue) _lastFailed = false;
-    if (state.hasError) _lastFailed = true;
+    // Only a settled result changes the failed flag: a retry in flight keeps
+    // the status line (and its disabled button) on screen.
+    if (!state.isLoading && state.hasValue && !state.hasError) _lastFailed = false;
+    if (!state.isLoading && state.hasError) _lastFailed = true;
     final shown = _lastShown;
 
     final Widget child;
@@ -85,7 +87,7 @@ class _LeftToSpendHeroState extends ConsumerState<LeftToSpendHero> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Hero(value: shown, month: month, subline: _subline(today, period)),
-            _StatusSlot(failed: _lastFailed),
+            _StatusSlot(failed: _lastFailed, refreshing: state.isLoading),
             // Never alongside over budget (spec §3.3).
             if (shown is! OverBudget && ref.watch(todaySpendProvider).valueOrNull == Decimal.zero)
               const _QuietDay(),
@@ -246,37 +248,55 @@ class _OverBudgetCard extends StatelessWidget {
 /// The reserved status slot under the hero (DEC-025). Always the same height,
 /// so a failed refresh never moves the figure. The retry is one text button.
 class _StatusSlot extends ConsumerWidget {
-  const _StatusSlot({required this.failed});
+  const _StatusSlot({required this.failed, required this.refreshing});
 
   final bool failed;
+  final bool refreshing;
+
+  /// The layout slot is one line tall, so healthy Home has no dead space
+  /// under the hero. The retry button is 48 dp tall and overhangs the slot
+  /// by 12 dp on each side, so its touch target stays at the 48 dp minimum
+  /// without moving anything below it.
+  static const slotHeight = 24.0;
+  static const targetHeight = 48.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final t = context.tokens;
+    if (!failed) return const SizedBox(height: slotHeight);
     return SizedBox(
-      height: 48,
-      child: failed
-          ? Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      "Couldn't refresh. Showing the last figure.",
-                      key: const Key('hero-status'),
-                      style: text.bodySmall?.copyWith(color: t.muted),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  key: const Key('hero-retry'),
-                  onPressed: () => ref.invalidate(currentMonthBudgetProgressProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
-            )
-          : const SizedBox.shrink(),
+      height: slotHeight,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                "Couldn't refresh. Showing the last figure.",
+                key: const Key('hero-status'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: t.muted),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -(targetHeight - slotHeight) / 2,
+            bottom: -(targetHeight - slotHeight) / 2,
+            right: 0,
+            child: TextButton(
+              key: const Key('hero-retry'),
+              // Idempotent: while a retry is in flight the button is disabled, so
+              // a second tap cannot start another load.
+              onPressed: refreshing ? null : () => ref.invalidate(currentMonthBudgetProgressProvider),
+              child: Text(refreshing ? 'Trying again…' : 'Try again'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
