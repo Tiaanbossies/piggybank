@@ -125,8 +125,8 @@ class ApiClient {
     final bool refreshed;
     try {
       refreshed = await _refreshInFlight!;
-    } on ApiError {
-      // Refresh couldn't reach the server: surface the 401, don't end the session.
+    } catch (_) {
+      // Refresh failed for any reason (network, secure storage, a bug): surface the original 401 and never end the session on it. A thrown error must not escape the interceptor.
       return handler.next(err);
     }
 

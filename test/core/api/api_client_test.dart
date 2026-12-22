@@ -216,6 +216,26 @@ void main() {
     });
   });
 
+  group('ApiClient refresh that fails with a non-API error', () {
+    test('a 401 whose refresh throws a plain error still surfaces the 401 and does not end the session', () async {
+      var expired = 0;
+      final adapter = _FakeAdapter([() => _json(401, {'detail': 'expired'})]);
+      final client = ApiClient(
+        baseUrl: 'https://api.test',
+        getAccessToken: () => 'token',
+        refreshAccessToken: () async => throw StateError('secure storage read failed'),
+        onSessionExpired: () => expired++,
+      );
+      client.dio.httpClientAdapter = adapter;
+
+      await expectLater(
+        client.dio.get('/x'),
+        throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 401)),
+      );
+      expect(expired, 0);
+    });
+  });
+
   group('ApiClient connection-level fallback', () {
     test('a connection-level failure retries once against fallbackBaseUrl and succeeds', () async {
       // `RequestOptions` is mutated in place for the retry (the interceptor
