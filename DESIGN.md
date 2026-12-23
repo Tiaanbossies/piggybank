@@ -264,7 +264,9 @@ OS reduced-motion setting**. Reusable pieces live in `lib/shared/motion/`.
   - no card, no cutout, 18 words or fewer;
   - only when a number needs translating into a decision, otherwise nothing;
   - a quiet day shows nothing: no picture, no line, no placeholder;
-  - silent to screen readers until expanded (DEC-018).
+  - read to screen readers like any other text (supersedes DEC-018's silent-until-expanded);
+  - shown only when spending is at 80 % or more but not over, something was spent today, and
+    days remain after today.
 
   The app still shows sleeping Penny in the hero and celebrating Penny on the Savings card,
   and has no foot line.

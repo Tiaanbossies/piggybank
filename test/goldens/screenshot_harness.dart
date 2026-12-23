@@ -390,8 +390,13 @@ Future<void> pumpShell(
 
 /// Pumps a single [screen] (a pushed screen or a pre-shell one like Login)
 /// on the same surface, data and session as [pumpShell].
-Future<void> pumpScreen(WidgetTester tester, Widget screen, {required ThemeMode mode}) =>
-    _pump(tester, mode, phoneSize, (theme, dark) => MaterialApp(
+Future<void> pumpScreen(
+  WidgetTester tester,
+  Widget screen, {
+  required ThemeMode mode,
+  Size size = phoneSize,
+}) =>
+    _pump(tester, mode, size, (theme, dark) => MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: theme,
           darkTheme: dark,

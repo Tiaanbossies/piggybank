@@ -325,7 +325,7 @@ void main() {
   group('Left to spend hero', () {
     HeroMetricCard hero(WidgetTester tester) => tester.widget<HeroMetricCard>(find.byType(HeroMetricCard));
 
-    testWidgets('DEC-018: the LEFT TO SPEND rand value is the first amount announced; Penny stays silent',
+    testWidgets('DEC-018: the LEFT TO SPEND rand value is the first amount announced',
         (tester) async {
       final semantics = tester.ensureSemantics();
       stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 500)]);
@@ -1386,7 +1386,7 @@ void main() {
       expect(container.read(planSegmentProvider), PlanSegment.budgets);
     });
 
-    testWidgets('DEC-030: near the line with a spend today, one foot line, silent to readers', (tester) async {
+    testWidgets('DEC-030: near the line with a spend today, one foot line, read to screen readers', (tester) async {
       _useTallView(tester);
       final semantics = tester.ensureSemantics();
       stubDefaults(
@@ -1399,7 +1399,7 @@ void main() {
       final line = find.byKey(const Key('home-penny-line'));
       expect(line, findsOneWidget);
       expect(tester.widget<Text>(line).data!.split(RegExp(r'\s+')).length, lessThanOrEqualTo(18));
-      expect(find.bySemanticsLabel(RegExp('a day keeps you')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('a day keeps you')), findsOneWidget);
       semantics.dispose();
     });
 

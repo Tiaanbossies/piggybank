@@ -711,7 +711,7 @@ class _RecentTransactionsPreview extends ConsumerWidget {
 /// Penny's one place on Home (DEC-030): a line of text at the foot, only when
 /// the figure needs turning into a decision (near the line, with days left).
 /// Nothing on a quiet day, and nothing over budget, where the hero already
-/// says it. Silent to screen readers (DEC-018).
+/// says it. Screen readers get it too, after the figure (supersedes DEC-018).
 class _PennyFootLine extends ConsumerWidget {
   const _PennyFootLine();
 
@@ -724,14 +724,12 @@ class _PennyFootLine extends ConsumerWidget {
     if (spentToday == null || spentToday == Decimal.zero || days <= 0) return const SizedBox.shrink();
     final perDay = (value.amount.toDouble() / days).floor();
     if (perDay <= 0) return const SizedBox.shrink();
-    return ExcludeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.only(top: AppSpace.sectionGap),
-        child: Text(
-          'About ${formatZAR(perDay)} a day keeps you inside this month.',
-          key: const Key('home-penny-line'),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.tokens.muted),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sectionGap),
+      child: Text(
+        'About ${formatZAR(perDay)} a day keeps you inside this month.',
+        key: const Key('home-penny-line'),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.tokens.muted),
       ),
     );
   }
