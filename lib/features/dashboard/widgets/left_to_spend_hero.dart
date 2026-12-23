@@ -210,23 +210,25 @@ class _OverBudgetCard extends StatelessWidget {
             const SizedBox(height: AppSpace.s4),
             // DEC-016's tier word, in the same fixed slot the other tiers use.
             SizedBox(
-              height: 20,
+              height: MediaQuery.textScalerOf(context).scale(20),
               child: Semantics(
                 liveRegion: true,
                 child: Text('Over', style: text.labelMedium?.copyWith(color: t.onDangerContainer)),
               ),
             ),
             const SizedBox(height: AppSpace.s8),
-            Text(
-              figure,
-              style: text.displaySmall?.copyWith(
-                color: t.onDangerContainer,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            HeroFigure(
+              child: Text(
+                figure,
+                style: text.displaySmall?.copyWith(
+                  color: t.onDangerContainer,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
             const SizedBox(height: AppSpace.s8),
             SizedBox(
-              height: 20,
+              height: MediaQuery.textScalerOf(context).scale(20),
               child: Text(
                 subline,
                 maxLines: 1,
@@ -260,9 +262,10 @@ class _StatusSlot extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final t = context.tokens;
-    if (!failed) return const SizedBox(height: slotHeight);
+    final slot = MediaQuery.textScalerOf(context).scale(slotHeight);
+    if (!failed) return SizedBox(height: slot);
     return SizedBox(
-      height: slotHeight,
+      height: slot,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -280,8 +283,8 @@ class _StatusSlot extends ConsumerWidget {
             ),
           ),
           Positioned(
-            top: -(targetHeight - slotHeight) / 2,
-            bottom: -(targetHeight - slotHeight) / 2,
+            top: -(targetHeight - slot).clamp(0, targetHeight) / 2,
+            bottom: -(targetHeight - slot).clamp(0, targetHeight) / 2,
             right: 0,
             child: TextButton(
               key: const Key('hero-retry'),

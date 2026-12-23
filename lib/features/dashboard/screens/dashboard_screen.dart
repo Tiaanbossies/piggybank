@@ -243,13 +243,19 @@ class _VesselTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
+                  // Side by side, stacked once the text is large.
+                  Flex(
+                    direction: context.largeText ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: context.largeText ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
+                      Flexible(
+                        flex: context.largeText ? 0 : 1,
+                        fit: context.largeText ? FlexFit.loose : FlexFit.tight,
                         child: Text(
                           name,
                           style: text.titleSmall?.copyWith(color: t.ink),
-                          maxLines: 1,
+                          maxLines: context.largeText ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -643,7 +649,7 @@ class _RecentTransactionsPreview extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Recent transactions', style: text.titleMedium),
+            Expanded(child: Text('Recent transactions', style: text.titleMedium)),
             TextButton(
               onPressed: () => context.go('/transactions'),
               child: const Text('See all'),

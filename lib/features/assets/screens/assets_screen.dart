@@ -92,7 +92,7 @@ class _AssetRow extends StatelessWidget {
       title: asset.name,
       subtitle:
           '${assetTypeLabels[asset.assetType]}${asset.institutionName != null ? ' · ${asset.institutionName}' : ''}',
-      trailing: Text(formatZAR(asset.currentValue), style: moneyTextStyle(context, fontSize: 15)),
+      trailing: Text(formatZAR(asset.currentValue), style: moneyRowStyle(context)),
       onTap: () => showModalBottomSheet(
         context: context,
         isScrollControlled: true,

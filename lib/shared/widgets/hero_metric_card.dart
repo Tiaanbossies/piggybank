@@ -6,6 +6,20 @@ import '../../core/theme/app_tokens.dart';
 import '../motion/count_up_text.dart';
 import 'app_card.dart';
 
+/// A hero figure never wraps: it shrinks to fit, and its own text scale stops
+/// at 1.4, since it is already the largest thing on screen.
+class HeroFigure extends StatelessWidget {
+  const HeroFigure({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.4,
+        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child),
+      );
+}
+
 /// The light hero panel (visual spec §1.1, §3): one per screen, at the top,
 /// for the screen's main figure. Light mode is the pale `hero` green with
 /// dark ink; dark mode is the tonal deep green, never the brightest thing on
@@ -90,7 +104,7 @@ class HeroMetricCard extends StatelessWidget {
               const SizedBox(height: AppSpace.s4),
               // Fixed height: the figure below never moves when the tier changes.
               SizedBox(
-                height: 20,
+                height: MediaQuery.textScalerOf(context).scale(20),
                 child: Semantics(
                   liveRegion: true,
                   child: Text(tierLabel!, style: text.labelMedium?.copyWith(color: t.heroInk)),
@@ -98,15 +112,16 @@ class HeroMetricCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppSpace.s8),
-            if (amount == null)
-              Text(shown, style: valueStyle?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))
-            else
-              CountUpText(
-                text: shown,
-                amount: amount!,
-                style: valueStyle,
-                format: (v) => showCents ? formatZAR(v) : wholeRand(formatZAR(v)),
-              ),
+            HeroFigure(
+              child: amount == null
+                  ? Text(shown, style: valueStyle)
+                  : CountUpText(
+                      text: shown,
+                      amount: amount!,
+                      style: valueStyle,
+                      format: (v) => showCents ? formatZAR(v) : wholeRand(formatZAR(v)),
+                    ),
+            ),
             if (progress != null) ...[
               const SizedBox(height: AppSpace.s12),
               PillBar(value: progress!, color: t.heroBar, track: t.heroTrack),
@@ -116,10 +131,10 @@ class HeroMetricCard extends StatelessWidget {
               if (singleLineDelta)
                 // DEC-023: one fixed-height, ellipsised line, so the second line never reflows.
                 SizedBox(
-                  height: 20,
+                  height: MediaQuery.textScalerOf(context).scale(context.largeText ? 40 : 20),
                   child: Text(
                     deltaText!,
-                    maxLines: 1,
+                    maxLines: context.largeText ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.bodySmall?.copyWith(color: t.heroSecondary),
                   ),

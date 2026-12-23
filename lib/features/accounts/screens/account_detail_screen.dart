@@ -57,7 +57,7 @@ class AccountDetailScreen extends ConsumerWidget {
                     subtitle: account.isActive ? null : 'Inactive',
                     trailing: Text(
                       formatZAR(account.balance),
-                      style: moneyTextStyle(context, fontSize: 16),
+                      style: moneyRowStyle(context),
                     ),
                   ),
                   GroupRow(leadingIcon: Icons.category_outlined, title: 'Account type', trailing: Text(account.accountType)),
@@ -114,11 +114,7 @@ class _AccountTransactionRow extends StatelessWidget {
       subtitle: '${transaction.category} · $dateLabel',
       trailing: Text(
         formatZAR(signedAmount),
-        style: moneyTextStyle(
-          context,
-          fontSize: 15,
-          color: isIncome ? context.tokens.positive : context.tokens.ink,
-        ),
+        style: moneyRowStyle(context, color: isIncome ? context.tokens.positive : context.tokens.ink),
       ),
     );
   }

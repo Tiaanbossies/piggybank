@@ -170,7 +170,7 @@ class _Suggestions extends ConsumerWidget {
                     subtitle: Text(result.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: Text(
                       result.exchange,
-                      style: TextStyle(color: semantic?.textMuted, fontSize: 12),
+                      style: captionStyle(context, color: semantic?.textMuted),
                     ),
                     onTap: () => onSelected(result),
                   ),

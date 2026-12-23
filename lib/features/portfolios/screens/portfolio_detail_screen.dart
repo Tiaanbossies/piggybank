@@ -259,7 +259,7 @@ class _DayChange extends ConsumerWidget {
         final pct = (last - prev) / prev * 100;
         final up = pct > 0;
         return Text(
-          '${up ? '+' : (pct < 0 ? '\u2212' : '')}${pct.abs().toStringAsFixed(2)}%',
+          formatPercent(pct, decimals: 2, signed: true),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: up ? t.positive : t.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -356,20 +356,21 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
 
       rows.add(DataRow(cells: [
         DataCell(Text(h.ticker)),
-        DataCell(Text(formatZAR(marketValue))),
+        DataCell(MoneyText(marketValue, size: MoneySize.dense)),
         DataCell(
           SizedBox(
             width: 64,
             child: TextFormField(
-              initialValue: yieldPct == 0 ? '' : yieldPct.toString(),
+              initialValue: yieldPct == 0 ? '' : yieldPct.toString().replaceAll('.', ','),
+              textAlign: TextAlign.right,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(suffixText: '%', isDense: true),
-              onChanged: (value) => setState(() => _yields[h.id] = double.tryParse(value) ?? 0),
+              onChanged: (value) => setState(() => _yields[h.id] = double.tryParse(value.replaceAll(',', '.')) ?? 0),
             ),
           ),
         ),
-        DataCell(Text(formatZAR(annual))),
-        DataCell(Text(formatZAR(monthly))),
+        DataCell(MoneyText(annual, size: MoneySize.dense)),
+        DataCell(MoneyText(monthly, size: MoneySize.dense)),
       ]));
     }
 
@@ -388,10 +389,10 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
           horizontalMargin: 16,
           columns: [
             DataColumn(label: Text('Ticker', style: headerStyle)),
-            DataColumn(label: Text('Value', style: headerStyle)),
-            DataColumn(label: Text('Yield', style: headerStyle)),
-            DataColumn(label: Text('Annual', style: headerStyle)),
-            DataColumn(label: Text('Monthly', style: headerStyle)),
+            DataColumn(label: Text('Value', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Yield', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Annual', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Monthly', style: headerStyle), numeric: true),
           ],
           rows: [
             ...rows,

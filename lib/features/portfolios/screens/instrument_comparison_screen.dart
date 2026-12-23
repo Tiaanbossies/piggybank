@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/calc/chart_utils.dart';
 import '../../../core/calc/risk_metrics.dart' as risk;
 import '../../../core/format/dates.dart';
+import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -251,7 +252,7 @@ Color _lineColor(BuildContext context, List<ComparisonEntry> all, ComparisonEntr
   return series[(index < 0 ? 0 : index) % series.length];
 }
 
-String _pct(double v, {int decimals = 1}) => '${(v * 100).toStringAsFixed(decimals)}%';
+String _pct(double v, {int decimals = 1}) => formatPercent(v * 100, decimals: decimals);
 
 class _ComparisonLineChart extends StatelessWidget {
   const _ComparisonLineChart({required this.entries, required this.percentMode});
@@ -313,7 +314,7 @@ class _ComparisonLineChart extends StatelessWidget {
         lineTouchData: chartTouch(
           context,
           haptics,
-          label: (y) => percentMode ? '${y.toStringAsFixed(1)}%' : y.toStringAsFixed(2),
+          label: (y) => percentMode ? formatPercent(y) : formatNumber(y),
         ),
         lineBarsData: [
           for (final e in ready)
@@ -385,7 +386,7 @@ class _SummaryTab extends StatelessWidget {
                   DataCell(money(_pct(s.annualisedReturn))),
                   DataCell(money(_pct(s.volatility))),
                   DataCell(money(_pct(s.maxDrawdown))),
-                  DataCell(money(s.sharpeRatio.toStringAsFixed(2))),
+                  DataCell(money(formatNumber(s.sharpeRatio))),
                   DataCell(money(s.dividendYield != null ? _pct(s.dividendYield! / 100) : '—')),
                 ]),
             ],
@@ -444,7 +445,7 @@ class _RiskMetricCard extends StatelessWidget {
                 _Stat('Annualised return', _pct(stats.annualisedReturn)),
                 _Stat('Volatility (ann.)', _pct(stats.volatility)),
                 _Stat('Max drawdown', _pct(stats.maxDrawdown)),
-                _Stat('Sharpe ratio', stats.sharpeRatio.toStringAsFixed(2)),
+                _Stat('Sharpe ratio', formatNumber(stats.sharpeRatio)),
               ],
             ),
           ],
@@ -570,7 +571,7 @@ class _CorrelationTab extends StatelessWidget {
                               color: bg,
                               padding: const EdgeInsets.all(8),
                               child: Text(
-                                r.toStringAsFixed(2),
+                                formatNumber(r),
                                 textAlign: TextAlign.center,
                                 style: captionStyle(
                                   context,

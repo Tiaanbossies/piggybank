@@ -91,6 +91,11 @@ abstract final class AppMotion {
 /// Checks the OS-level reduced-motion request. Only the lock-screen PIN
 /// shake honoured this before now — other implicit animations added since
 /// (crossfades, entrance animations) skipped the check entirely.
+/// True once text is big enough that side-by-side content should stack.
+extension LargeText on BuildContext {
+  bool get largeText => MediaQuery.textScalerOf(this).scale(10) > 13;
+}
+
 extension ReducedMotion on BuildContext {
   bool get reducedMotion => MediaQuery.of(this).disableAnimations;
 }

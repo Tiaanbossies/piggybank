@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/format/money.dart';
 import '../../core/theme/app_tokens.dart';
 import '../motion/chart_reveal.dart';
 
@@ -33,7 +34,7 @@ LineTouchData chartTouch(BuildContext context, DatatipHaptics haptics, {String F
       fitInsideVertically: true,
       getTooltipItems: (spots) => [
         for (final spot in spots)
-          LineTooltipItem(label?.call(spot.y) ?? spot.y.toStringAsFixed(2), style ?? const TextStyle()),
+          LineTooltipItem(label?.call(spot.y) ?? formatNumber(spot.y), style ?? const TextStyle()),
       ],
     ),
   );

@@ -176,13 +176,13 @@ class _CategoryRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${bucket.count} transaction${bucket.count == 1 ? '' : 's'}',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+                  style: captionStyle(context, color: semantic?.textMuted),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          Text(formatZAR(bucket.total), style: moneyTextStyle(context, fontSize: 15)),
+          Text(formatZAR(bucket.total), style: moneyRowStyle(context)),
         ],
       ),
     );

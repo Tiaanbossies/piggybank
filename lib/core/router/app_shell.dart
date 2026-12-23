@@ -89,7 +89,11 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
         bottomNavigationBar: _SlidingPillNav(
           index: widget.navigationShell.currentIndex,
           count: 5,
-          child: NavigationBar(
+          // Five labels share 360 dp, so they keep their design size;
+          // "Transactions" breaks mid-word at any larger scale.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.0,
+            child: NavigationBar(
             selectedIndex: widget.navigationShell.currentIndex,
             onDestinationSelected: _select,
             // The pill is drawn by _SlidingPillNav so it can slide.
@@ -118,6 +122,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
                 label: 'Penny',
               ),
             ],
+          ),
           ),
         ),
       ),

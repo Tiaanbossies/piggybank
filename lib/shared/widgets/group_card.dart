@@ -91,6 +91,8 @@ class _GroupRowState extends State<GroupRow> {
             constraints: const BoxConstraints(minHeight: GroupRow.minHeight),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.cardPad, vertical: AppSpace.s12),
+              // At large text the trailing figure drops under the title, so
+              // neither is cut to a letter and an ellipsis.
               child: Row(
                 children: [
                   if (widget.leadingIcon != null) ...[
@@ -108,20 +110,27 @@ class _GroupRowState extends State<GroupRow> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(widget.title, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(widget.title, style: text.titleSmall, maxLines: context.largeText ? 2 : 1, overflow: TextOverflow.ellipsis),
                         if (widget.subtitle != null) ...[
                           const SizedBox(height: 2),
                           Text(
                             widget.subtitle!,
                             style: text.bodySmall?.copyWith(color: t.muted),
-                            maxLines: widget.subtitleMaxLines,
+                            maxLines: context.largeText && widget.subtitleMaxLines == 1 ? 2 : widget.subtitleMaxLines,
                             overflow: TextOverflow.ellipsis,
                           ),
+                        ],
+                        if (widget.trailing != null && context.largeText) ...[
+                          const SizedBox(height: AppSpace.s4),
+                          widget.trailing!,
                         ],
                       ],
                     ),
                   ),
-                  if (widget.trailing != null) ...[const SizedBox(width: AppSpace.s12), widget.trailing!],
+                  if (widget.trailing != null && !context.largeText) ...[
+                    const SizedBox(width: AppSpace.s12),
+                    widget.trailing!,
+                  ],
                 ],
               ),
             ),

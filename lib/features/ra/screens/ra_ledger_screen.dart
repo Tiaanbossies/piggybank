@@ -153,9 +153,9 @@ class _StatColumn extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: semantic?.textMuted, fontSize: 12)),
+        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
         const SizedBox(height: 4),
-        Text(value, style: moneyTextStyle(context, fontSize: 15)),
+        Text(value, style: moneyRowStyle(context)),
       ],
     );
   }

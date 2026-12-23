@@ -187,8 +187,7 @@ class _NetWorthTrendHero extends ConsumerWidget {
     final last = sorted.last;
     if (first.netWorth == Decimal.zero) return null;
     final pct = (last.netWorth - first.netWorth).toDouble() / first.netWorth.abs().toDouble() * 100;
-    final sign = pct >= 0 ? '+' : '';
-    return '$sign${pct.toStringAsFixed(1)}% since ${monthLabel(first.snapshotDate)}';
+    return '${formatPercent(pct, signed: true)} since ${monthLabel(first.snapshotDate)}';
   }
 }
 

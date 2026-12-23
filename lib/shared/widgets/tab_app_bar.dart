@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../motion/tab_retap.dart';
 
@@ -126,7 +127,10 @@ class _TabAppBarState extends State<TabAppBar> with SingleTickerProviderStateMix
         ),
       ),
       titleTextStyle: text.headlineSmall,
-      title: Row(
+      // The bar has a fixed height, so its title stops growing at 1.3.
+      title: MediaQuery.withClampedTextScaling(
+       maxScaleFactor: 1.3,
+       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.titleLeading != null) ...[widget.titleLeading!, const SizedBox(width: 10)],
@@ -135,18 +139,19 @@ class _TabAppBarState extends State<TabAppBar> with SingleTickerProviderStateMix
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.title, overflow: TextOverflow.ellipsis),
+                // Shrinks beside the actions rather than cutting to "Inve…".
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(widget.title)),
                 if (widget.subtitle != null)
                   Text(
                     widget.subtitle!,
                     overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(fontSize: 12, color: t.muted),
+                    style: captionStyle(context, color: t.muted),
                   ),
               ],
             ),
           ),
         ],
-      ),
+      )),
       actions: [...widget.actions, const SizedBox(width: 4)],
       bottom: widget.bottom,
     );

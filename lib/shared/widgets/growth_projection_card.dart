@@ -66,7 +66,7 @@ class _GrowthProjectionCardState extends State<GrowthProjectionCard> {
                 Text(
                   'Hypothetical projection at a constant assumed return — not a forecast. '
                   'Not financial advice.',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 12),
+                  style: captionStyle(context, color: semantic?.textMuted),
                 ),
               ],
             ),
@@ -92,12 +92,12 @@ class _ProjectionRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('$years years', style: TextStyle(color: semantic?.textMuted, fontSize: 13)),
+        Text('$years years', style: captionStyle(context, color: semantic?.textMuted)),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(formatZAR(projected), style: moneyTextStyle(context, fontSize: 15)),
-            Text('+${formatZAR(growth)}', style: TextStyle(color: semantic?.success, fontSize: 12)),
+            Text(formatZAR(projected), style: moneyRowStyle(context)),
+            Text('+${formatZAR(growth)}', style: captionStyle(context, color: semantic?.success)),
           ],
         ),
       ],

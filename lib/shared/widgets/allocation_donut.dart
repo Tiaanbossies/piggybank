@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/format/money.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/portfolios/asset_class_style.dart';
@@ -89,7 +90,7 @@ class _LegendRow extends StatelessWidget {
             child: Text(assetClassLabels[item.assetClass]!, style: Theme.of(context).textTheme.bodyMedium),
           ),
           Text(
-            '${_formatPercent(item.percent)}%',
+            _formatPercent(item.percent),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: mutedColor,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -103,5 +104,5 @@ class _LegendRow extends StatelessWidget {
 
 String _formatPercent(Decimal pct) {
   final n = pct.toDouble();
-  return n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+  return formatPercent(n, decimals: n == n.roundToDouble() ? 0 : 1);
 }
