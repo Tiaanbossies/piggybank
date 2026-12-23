@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:piggybank/core/api/api_error.dart';
 import 'package:piggybank/core/format/money.dart';
+import 'package:piggybank/core/format/pay_period.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
 import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/core/theme/shared_preferences_provider.dart';
@@ -1340,6 +1341,32 @@ void main() {
       expect(find.text('Merchant-own'), findsOneWidget);
       expect(find.text('Merchant-other'), findsNothing);
       expect(find.text('Merchant-move'), findsNothing);
+    });
+
+    testWidgets('the envelope asks for the same pay period its budget counts', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Car')]);
+      when(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: any(named: 'dateFrom'),
+            dateTo: any(named: 'dateTo'),
+            limit: 200,
+          )).thenAnswer((_) async => const TransactionsPage(total: 0, items: []));
+      await pumpApp(tester, const EnvelopeScreen(budgetId: 'b1'), overrides: [
+        ...overrides(),
+        payPeriodForLabelProvider.overrideWith(
+            (ref, label) => PayPeriod(label: label, start: DateTime(2000, 1, 25), end: DateTime(2000, 2, 24))),
+      ], useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final windows = verify(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: captureAny(named: 'dateFrom'),
+            dateTo: captureAny(named: 'dateTo'),
+            limit: 200,
+          )).captured;
+      expect(windows.toSet(), {DateTime(2000, 1, 25), DateTime(2000, 2, 24)});
     });
 
     testWidgets('DEC-005: four envelopes, then See all opens Plan on Budgets', (tester) async {

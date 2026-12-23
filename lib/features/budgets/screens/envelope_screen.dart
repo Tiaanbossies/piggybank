@@ -1,8 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
+import '../../../core/format/pay_period.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/deferred_delete.dart';
@@ -24,7 +26,9 @@ final envelopeTransactionsProvider =
   // The edit sheet invalidates this on every save, so the list follows.
   ref.watch(recentTransactionsProvider.select((recent) => recent.valueOrNull));
   final api = ref.watch(transactionsApiProvider);
-  final period = ref.watch(currentPayPeriodProvider);
+  // The budget's own label, as currentMonthBudgetProgressProvider asks for it:
+  // the period containing today can be the next one if a boundary moved.
+  final period = ref.watch(payPeriodForLabelProvider(labelForDate(clock.now(), ref.watch(salaryDayProvider))));
   final budgets = await ref.watch(currentMonthBudgetProgressProvider.future);
   final budget = budgets.where((b) => b.id == budgetId).firstOrNull;
   if (budget == null) return const [];
