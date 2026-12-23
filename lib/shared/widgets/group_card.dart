@@ -34,6 +34,7 @@ class GroupRow extends StatefulWidget {
     required this.title,
     this.subtitle,
     this.subtitleMaxLines = 1,
+    this.titleMaxLines = 1,
     this.leadingIcon,
     this.leadingDanger = false,
     this.muted = false,
@@ -50,6 +51,7 @@ class GroupRow extends StatefulWidget {
   /// cap, for rows whose copy carries a second sentence (Settings >
   /// Notifications), which must not stop mid-sentence.
   final int? subtitleMaxLines;
+  final int titleMaxLines;
   final IconData? leadingIcon;
   final bool leadingDanger;
   final bool muted;
@@ -75,6 +77,8 @@ class _GroupRowState extends State<GroupRow> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
+    final trailing = widget.trailing;
+    final stacked = context.largeText && trailing != null && trailing is! Icon && trailing is! Switch;
     return Listener(
       onPointerDown: (_) => _set(true),
       onPointerUp: (_) => _set(false),
@@ -91,8 +95,8 @@ class _GroupRowState extends State<GroupRow> {
             constraints: const BoxConstraints(minHeight: GroupRow.minHeight),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.cardPad, vertical: AppSpace.s12),
-              // At large text the trailing figure drops under the title, so
-              // neither is cut to a letter and an ellipsis.
+              // At large text a wide trailing (a figure, a button) drops under the
+              // title, so neither is cut; icons and switches stay beside it.
               child: Row(
                 children: [
                   if (widget.leadingIcon != null) ...[
@@ -110,7 +114,7 @@ class _GroupRowState extends State<GroupRow> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(widget.title, style: text.titleSmall, maxLines: context.largeText ? 2 : 1, overflow: TextOverflow.ellipsis),
+                        Text(widget.title, style: text.titleSmall, maxLines: context.largeText ? 2 : widget.titleMaxLines, overflow: TextOverflow.ellipsis),
                         if (widget.subtitle != null) ...[
                           const SizedBox(height: 2),
                           Text(
@@ -120,14 +124,14 @@ class _GroupRowState extends State<GroupRow> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                        if (widget.trailing != null && context.largeText) ...[
+                        if (stacked) ...[
                           const SizedBox(height: AppSpace.s4),
                           widget.trailing!,
                         ],
                       ],
                     ),
                   ),
-                  if (widget.trailing != null && !context.largeText) ...[
+                  if (widget.trailing != null && !stacked) ...[
                     const SizedBox(width: AppSpace.s12),
                     widget.trailing!,
                   ],

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/deferred_delete.dart';
 import '../../assets/models/asset.dart';
 import '../../assets/providers/assets_provider.dart';
@@ -352,14 +353,14 @@ class _AssetPicker extends ConsumerWidget {
     final hidden = ref.watch(pendingDeletesProvider);
     final matching = assets.where((a) => a.assetType == assetType && !hidden.contains(a.id)).toList();
     if (matching.isEmpty) {
-      final semantic = Theme.of(context).extension<AppSemanticColors>();
+      final tokens = context.tokens;
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
           isCar
               ? 'Add your car to your Assets list to compare the cover with what it is worth.'
               : 'Add the property to your Assets list to compare the cover with its value.',
-          style: captionStyle(context, color: semantic?.textMuted),
+          style: captionStyle(context, color: tokens.muted),
         ),
       );
     }

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/paywall_dialog.dart';
 import '../../chatbot/data/chatbot_api.dart';
 import '../../chatbot/models/policy_research.dart';
@@ -83,8 +84,8 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final muted = captionStyle(context, color: semantic?.textMuted);
+    final tokens = context.tokens;
+    final muted = captionStyle(context, color: tokens.muted);
     final result = _result;
     return Column(
       key: const Key('ask-penny'),
@@ -103,7 +104,7 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
           _ResearchBody(result: result, onOpen: _open),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.danger)),
+          Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.danger)),
         ],
         const SizedBox(height: 12),
         if (_asking)
@@ -138,8 +139,8 @@ class _ResearchBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final muted = captionStyle(context, color: semantic?.textMuted);
+    final tokens = context.tokens;
+    final muted = captionStyle(context, color: tokens.muted);
     if (!result.hasReply) {
       final until = result.pausedUntil;
       return Text(
@@ -152,7 +153,7 @@ class _ResearchBody extends StatelessWidget {
           _ => "Penny can't search right now. Try again later; the facts above still stand.",
         },
         key: const Key('research-status'),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.muted),
       );
     }
     return Column(
@@ -191,7 +192,7 @@ class _ResearchBody extends StatelessWidget {
                       ),
                       if (source.safeUri != null) ...[
                         const SizedBox(width: 8),
-                        Icon(Icons.open_in_new, size: 16, color: semantic?.textMuted),
+                        Icon(Icons.open_in_new, size: 16, color: tokens.muted),
                       ],
                     ],
                   ),

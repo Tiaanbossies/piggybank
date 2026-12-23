@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/container_transform.dart';
@@ -174,7 +175,7 @@ class _AccountRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return ContainerTransform(
       radius: AppRadius.card,
       openBuilder: (_) => AccountDetailScreen(account: account),
@@ -194,10 +195,10 @@ class _AccountRow extends ConsumerWidget {
             children: [
               Text(
                 formatZAR(account.balance),
-                style: moneyRowStyle(context, color: account.isActive ? context.tokens.ink : semantic?.textMuted),
+                style: moneyRowStyle(context, color: account.isActive ? context.tokens.ink : tokens.muted),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 20, color: semantic?.textMuted),
+              Icon(Icons.chevron_right, size: 20, color: tokens.muted),
             ],
           ),
         ),
@@ -218,7 +219,7 @@ class _AccountsOverviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final largest = active.reduce((a, b) => a.balance > b.balance ? a : b);
     final average = active.isEmpty ? 0.0 : totalBalance.toDouble() / active.length;
     return Card(
@@ -229,27 +230,18 @@ class _AccountsOverviewStrip extends StatelessWidget {
           children: [
             Text('Accounts overview', style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 12),
-            Row(
+            // Side by side, or one under the other at large text.
+            Flex(
+              direction: context.largeText ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: context.largeText ? AppSpace.s12 : 0,
               children: [
-                Expanded(
-                  child: _StatBlock(
-                    label: 'Accounts',
-                    value: '${active.length}',
-                  ),
-                ),
-                Expanded(
-                  child: _StatBlock(
-                    label: 'Average balance',
-                    value: formatZAR(average),
-                  ),
-                ),
-                Expanded(
-                  child: _StatBlock(
-                    label: 'Largest',
-                    value: largest.name,
-                    valueColor: semantic?.textMuted,
-                  ),
-                ),
+                for (final stat in [
+                  _StatBlock(label: 'Accounts', value: '${active.length}'),
+                  _StatBlock(label: 'Average balance', value: formatZAR(average)),
+                  _StatBlock(label: 'Largest', value: largest.name, valueColor: tokens.muted),
+                ])
+                  if (context.largeText) stat else Expanded(child: stat),
               ],
             ),
           ],
@@ -268,11 +260,11 @@ class _StatBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(label, style: captionStyle(context, color: tokens.muted)),
         const SizedBox(height: 4),
         Text(
           value,

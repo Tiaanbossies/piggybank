@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../features/portfolios/models/ticker_search_result.dart';
 import '../../features/portfolios/providers/ticker_provider.dart';
 
@@ -145,7 +146,7 @@ class _Suggestions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resultsAsync = ref.watch(tickerSearchProvider(query));
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return resultsAsync.when(
       loading: () => const Padding(
@@ -170,7 +171,7 @@ class _Suggestions extends ConsumerWidget {
                     subtitle: Text(result.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: Text(
                       result.exchange,
-                      style: captionStyle(context, color: semantic?.textMuted),
+                      style: captionStyle(context, color: tokens.muted),
                     ),
                     onTap: () => onSelected(result),
                   ),

@@ -1268,6 +1268,25 @@ void main() {
       expect(find.text('−${formatZAR(180)} over'), findsOneWidget);
     });
 
+    testWidgets('DEC-021: envelope tiles are outlined only under high contrast', (tester) async {
+      _useTallView(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
+      BorderStyle outline() => (tester
+                  .widget<Material>(find.ancestor(of: find.text('Groceries'), matching: find.byType(Material)).first)
+                  .shape! as RoundedRectangleBorder)
+              .side
+              .style;
+
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+      expect(outline(), BorderStyle.none);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(highContrast: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pumpAndSettle();
+      expect(outline(), BorderStyle.solid);
+    });
+
     testWidgets('DEC-008: tapping an envelope opens its detail, and back returns Home', (tester) async {
       stubDefaults(
         budgets: [_budget(id: 'b1', category: 'Groceries')],
@@ -1291,6 +1310,36 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(EnvelopeScreen), findsNothing);
+    });
+
+    testWidgets('the envelope lists only what its budget counts', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Car')]);
+      // The server's filter matches substrings and keeps transfer legs.
+      when(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: any(named: 'dateFrom'),
+            dateTo: any(named: 'dateTo'),
+            limit: 200,
+          )).thenAnswer((_) async => TransactionsPage(total: 3, items: [
+            _transaction(id: 'own', category: 'Car'),
+            _transaction(id: 'other', category: 'Healthcare'),
+            Transaction.fromJson({
+              'id': 'move',
+              'transaction_type': 'expense',
+              'category': 'Car',
+              'amount': '3000',
+              'transaction_date': '2026-10-01',
+              'merchant_name': 'Merchant-move',
+              'transfer_pair_id': 'pair-1',
+            }),
+          ]));
+      await pumpApp(tester, const EnvelopeScreen(budgetId: 'b1'), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Merchant-own'), findsOneWidget);
+      expect(find.text('Merchant-other'), findsNothing);
+      expect(find.text('Merchant-move'), findsNothing);
     });
 
     testWidgets('DEC-005: four envelopes, then See all opens Plan on Budgets', (tester) async {

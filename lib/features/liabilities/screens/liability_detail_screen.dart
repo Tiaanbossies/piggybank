@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -35,9 +36,6 @@ Future<void> _editLiability(BuildContext context, Liability liability) async {
   final deleted = await showLiabilitySheet(context, existing: liability);
   if (deleted == true && context.mounted) Navigator.of(context).pop();
 }
-
-String _formatDate(DateTime date) =>
-    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 /// Structural port of the web's `LiabilityDetailPage.tsx` (`/liabilities/:id`):
 /// progress card (only shown once `originalBalance` is set, matching the
@@ -129,13 +127,13 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           liabilityTypeLabels[liability.liabilityType] ?? '',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.muted),
         ),
         const SizedBox(height: 4),
         Text(formatZAR(liability.outstandingAmount), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
@@ -143,7 +141,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Goes down with each instalment by itself. Update it from a statement if it drifts.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.muted),
           ),
         ],
       ],
@@ -275,7 +273,7 @@ class _ProgressSection extends ConsumerWidget {
                     _Stat(label: 'Interest paid', value: formatZAR(progress.totalInterestPaid)),
                     _Stat(label: 'Payments', value: '${progress.paymentCount}'),
                     if (progress.projectedPayoffDate != null)
-                      _Stat(label: 'Projected payoff', value: _formatDate(progress.projectedPayoffDate!)),
+                      _Stat(label: 'Projected payoff', value: fullDate(progress.projectedPayoffDate!)),
                   ],
                 ),
               ),
@@ -294,13 +292,13 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return SizedBox(
       width: 140,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+          Text(label, style: captionStyle(context, color: tokens.muted)),
           const SizedBox(height: 4),
           Text(value, style: moneyRowStyle(context)),
         ],
@@ -317,7 +315,7 @@ class _PaymentRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final subtitleParts = <String>[
-      _formatDate(payment.paymentDate),
+      fullDate(payment.paymentDate),
       'Principal ${formatZAR(payment.principalPortion)}',
       'Interest ${formatZAR(payment.interestPortion)}',
       if (payment.notes != null) payment.notes!,
@@ -449,7 +447,7 @@ class _LogPaymentSheetState extends ConsumerState<_LogPaymentSheet> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Payment date'),
-              subtitle: Text(_formatDate(_paymentDate)),
+              subtitle: Text(fullDate(_paymentDate)),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: _pickDate,
             ),

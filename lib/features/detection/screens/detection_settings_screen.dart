@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/group_card.dart';
 import '../../consent/consent_documents.dart';
 import '../../consent/data/consents_api.dart';
 import '../models/email_source.dart';
@@ -302,11 +304,7 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
         const SizedBox(height: 16),
         Card(
           child: _consentAccepted
-              ? const ListTile(
-                  leading: Icon(Icons.check_circle_outline),
-                  title: Text('Feature consent'),
-                  subtitle: Text('Accepted'),
-                )
+              ? const GroupRow(leadingIcon: Icons.check_circle_outline, title: 'Feature consent', subtitle: 'Accepted')
               : Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -339,16 +337,16 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
         if (_consentAccepted) ...[
           const SizedBox(height: 12),
           Card(
-            child: ListTile(
-              leading: Icon(_listenerEnabled ? Icons.check_circle_outline : Icons.notifications_off_outlined),
-              title: const Text('Notification access'),
-              subtitle: Text(
-                _listenerEnabled
-                    ? 'Granted'
-                    : 'Not granted — required so Piggybank can read allowlisted app notifications. '
-                        'Tap Grant once; if it says Restricted, open App info > ⋮ > '
-                        'Allow restricted settings, then try again',
-              ),
+            child: GroupRow(
+              leadingIcon: _listenerEnabled ? Icons.check_circle_outline : Icons.notifications_off_outlined,
+              title: 'Notification access',
+              titleMaxLines: 2,
+              subtitle: _listenerEnabled
+                  ? 'Granted'
+                  : 'Not granted — required so Piggybank can read allowlisted app notifications. '
+                      'Tap Grant once; if it says Restricted, open App info > ⋮ > '
+                      'Allow restricted settings, then try again',
+              subtitleMaxLines: null,
               trailing: _listenerEnabled
                   ? null
                   : ElevatedButton(
@@ -376,9 +374,10 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
               child: Column(
                 children: [
                   for (final source in _sources)
-                    ListTile(
-                      title: Text(source.appLabel),
-                      subtitle: Text(_senderSummary(source.appPackageName)),
+                    GroupRow(
+                      title: source.appLabel,
+                      subtitle: _senderSummary(source.appPackageName),
+                      subtitleMaxLines: null,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -400,13 +399,12 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
             ),
           const SizedBox(height: 12),
           Card(
-            child: ListTile(
-              leading: const Icon(Icons.battery_alert_outlined),
-              title: const Text('Battery optimisation'),
-              subtitle: const Text(
-                'Some phones stop Piggybank in the background and miss bank notifications. '
-                'Set Piggybank to Unrestricted (on Xiaomi, also turn on Autostart)',
-              ),
+            child: GroupRow(
+              leadingIcon: Icons.battery_alert_outlined,
+              title: 'Battery optimisation',
+              subtitle: 'Some phones stop Piggybank in the background and miss bank notifications. '
+                  'Set Piggybank to Unrestricted (on Xiaomi, also turn on Autostart)',
+              subtitleMaxLines: null,
               trailing: TextButton(
                 key: const Key('battery-settings-button'),
                 onPressed: () => ref.read(notificationListenerChannelProvider).openBatteryOptimizationSettings(),
@@ -418,14 +416,13 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
           Text('Gmail', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Card(
-            child: ListTile(
-              leading: Icon(_gmailStatus.connected ? Icons.check_circle_outline : Icons.mail_outline),
-              title: Text(_gmailStatus.connected ? 'Connected' : 'Not connected'),
-              subtitle: Text(
-                _gmailStatus.connected
-                    ? 'Last checked: ${_gmailStatus.lastPolledAt?.toLocal() ?? 'not yet'}'
+            child: GroupRow(
+              leadingIcon: _gmailStatus.connected ? Icons.check_circle_outline : Icons.mail_outline,
+              title: _gmailStatus.connected ? 'Connected' : 'Not connected',
+              subtitleMaxLines: null,
+              subtitle: _gmailStatus.connected
+                    ? 'Last checked: ${_lastChecked(_gmailStatus.lastPolledAt)}'
                     : 'Connect Gmail to detect transactions from senders you allowlist below.',
-              ),
               trailing: _gmailStatus.connected
                   ? OutlinedButton(onPressed: _disconnectGmail, child: const Text('Disconnect'))
                   : ElevatedButton(onPressed: _connectGmail, child: const Text('Connect')),
@@ -450,9 +447,10 @@ class _DetectionSettingsScreenState extends ConsumerState<DetectionSettingsScree
               child: Column(
                 children: [
                   for (final source in _emailSources)
-                    ListTile(
-                      title: Text(source.label),
-                      subtitle: Text(source.senderEmail),
+                    GroupRow(
+                      title: source.label,
+                      subtitle: source.senderEmail,
+                      subtitleMaxLines: null,
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline),
                         tooltip: 'Remove sender',
@@ -737,4 +735,10 @@ class _SenderAllowlistDialogState extends State<_SenderAllowlistDialog> {
       ],
     );
   }
+}
+
+String _lastChecked(DateTime? polledAt) {
+  if (polledAt == null) return 'not yet';
+  final at = polledAt.toLocal();
+  return '${fullDate(at)}, ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 }

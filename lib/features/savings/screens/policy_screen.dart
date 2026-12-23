@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../models/savings.dart';
@@ -97,7 +97,7 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -107,7 +107,7 @@ class _Intro extends StatelessWidget {
           'Tell Piggybank what this ${formatZAR(premium)} a month covers, and it lays out the facts: '
           'what you pay a year, how that compares with what it covers, and how much it went up. '
           "Leave out policy and ID numbers; they aren't needed.",
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.muted),
         ),
       ],
     );

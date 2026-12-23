@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -149,11 +150,11 @@ class _StatColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(label, style: captionStyle(context, color: tokens.muted)),
         const SizedBox(height: 4),
         Text(value, style: moneyRowStyle(context)),
       ],
@@ -167,7 +168,7 @@ class _ByYearSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(raSummaryProvider);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return summaryAsync.when(
       loading: () => const SizedBox.shrink(),
@@ -189,7 +190,7 @@ class _ByYearSection extends ConsumerWidget {
                       '${formatZAR(y.contributed)} / ${formatZAR(y.limit)}',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: y.overLimit ? semantic?.danger : null,
+                        color: y.overLimit ? tokens.danger : null,
                       ),
                     ),
                   ),
@@ -226,7 +227,7 @@ class _ContributionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final subtitleParts = <String>[
       'Tax year ${contribution.taxYear}',
       if (contribution.provider != null) contribution.provider!,
@@ -242,7 +243,7 @@ class _ContributionRow extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (contribution.overAnnualLimitWarning)
-            Icon(Icons.warning_amber_rounded, color: semantic?.danger, size: 18),
+            Icon(Icons.warning_amber_rounded, color: tokens.danger, size: 18),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Delete contribution',
@@ -380,7 +381,7 @@ class _AddContributionSheetState extends ConsumerState<_AddContributionSheet> {
               title: Text(
                 _contributionDate == null
                     ? 'Contribution date (optional)'
-                    : '${_contributionDate!.year}-${_contributionDate!.month.toString().padLeft(2, '0')}-${_contributionDate!.day.toString().padLeft(2, '0')}',
+                    : fullDate(_contributionDate!),
               ),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: _pickDate,

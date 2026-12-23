@@ -116,21 +116,21 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.trending_up, size: 48, color: semantic?.textMuted),
+            Icon(Icons.trending_up, size: 48, color: tokens.muted),
             const SizedBox(height: 16),
             Text('No investments yet', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               'Create a portfolio to start tracking your investments.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: semantic?.textMuted),
+              style: TextStyle(color: tokens.muted),
             ),
             const SizedBox(height: 24),
             ElevatedButton(

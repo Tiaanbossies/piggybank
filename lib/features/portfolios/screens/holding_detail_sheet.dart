@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
@@ -42,7 +43,7 @@ class _HoldingDetailSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
       minChildSize: 0.5,
@@ -60,14 +61,14 @@ class _HoldingDetailSheet extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(holding.ticker, style: Theme.of(context).textTheme.titleLarge),
-                    Text(holding.name, style: TextStyle(color: semantic?.textMuted)),
+                    Text(holding.name, style: TextStyle(color: tokens.muted)),
                   ],
                 ),
               ),
               if (holding.isClosed)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: semantic?.accentChipBg, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(color: tokens.primaryContainer, borderRadius: BorderRadius.circular(999)),
                   child: Text('Closed', style: captionStyle(context, weight: FontWeight.w600)),
                 ),
             ],
@@ -163,11 +164,11 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(label, style: captionStyle(context, color: tokens.muted)),
         const SizedBox(height: 4),
         Text(value, style: moneyRowStyle(context, color: color)),
       ],
@@ -285,7 +286,7 @@ class _DividendRow extends ConsumerWidget {
     return GroupRow(
       title: formatZAR(dividend.amount),
       subtitle:
-          '${dividend.payDate.year}-${dividend.payDate.month.toString().padLeft(2, '0')}-${dividend.payDate.day.toString().padLeft(2, '0')}'
+          '${fullDate(dividend.payDate)}'
           '${dividend.note != null ? ' · ${dividend.note}' : ''}',
       trailing: IconButton(
         icon: const Icon(Icons.delete_outline, size: 20),
@@ -373,7 +374,7 @@ class _AddDividendRowState extends ConsumerState<_AddDividendRow> {
                   if (picked != null) setState(() => _payDate = picked);
                 },
                 child: Text(
-                  '${_payDate.year}-${_payDate.month.toString().padLeft(2, '0')}-${_payDate.day.toString().padLeft(2, '0')}',
+                  fullDate(_payDate),
                 ),
               ),
             ],

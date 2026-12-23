@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/observability/home_usage_counters.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/saved_highlight.dart';
@@ -353,7 +354,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Date'),
               subtitle: Text(
-                '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+                fullDate(_date),
               ),
               trailing: const Icon(Icons.calendar_today),
               onTap: _pickDate,

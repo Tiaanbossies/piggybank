@@ -6,6 +6,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../models/policy.dart';
@@ -137,7 +138,7 @@ class PolicyCheckCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return SkeletonSwitcher(child: ref.watch(policyCheckProvider(policyId)).when(
           loading: () => const SkeletonBlock(height: 120),
           error: (err, _) => InlineError(
@@ -163,10 +164,10 @@ class PolicyCheckCard extends ConsumerWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.info_outline, size: 16, color: semantic?.textMuted),
+                              Icon(Icons.info_outline, size: 16, color: tokens.muted),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(hint, style: captionStyle(context, color: semantic?.textMuted)),
+                                child: Text(hint, style: captionStyle(context, color: tokens.muted)),
                               ),
                             ],
                           ),
@@ -175,7 +176,7 @@ class PolicyCheckCard extends ConsumerWidget {
                     const SizedBox(height: 8),
                     Text(
                       'Facts from your own figures, not advice. What to do about them is your call.',
-                      style: captionStyle(context, color: semantic?.textMuted)?.copyWith(fontStyle: FontStyle.italic),
+                      style: captionStyle(context, color: tokens.muted)?.copyWith(fontStyle: FontStyle.italic),
                     ),
                     const Divider(height: 32),
                     PolicyAskPenny(policyId: policyId),
@@ -194,7 +195,7 @@ class _FactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final attention = fact.tone == FactTone.attention;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -207,12 +208,12 @@ class _FactRow extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 fact.value,
-                style: TextStyle(fontWeight: FontWeight.w600, color: attention ? semantic?.danger : null),
+                style: TextStyle(fontWeight: FontWeight.w600, color: attention ? tokens.danger : null),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          Text(fact.note, style: captionStyle(context, color: semantic?.textMuted)),
+          Text(fact.note, style: captionStyle(context, color: tokens.muted)),
         ],
       ),
     );

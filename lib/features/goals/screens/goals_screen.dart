@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -120,7 +121,7 @@ class _GoalRow extends StatelessWidget {
     final targetDate = goal.targetDate;
     final footnote = '${formatZAR(goal.currentAmount)} saved / ${formatZAR(goal.targetAmount)} goal'
         // The no-break space keeps "by" on the same line as its date.
-        '${targetDate == null ? '' : ' / by\u00A0${_formatDate(targetDate)}'}';
+        '${targetDate == null ? '' : ' / by\u00A0${fullDate(targetDate).replaceAll(' ', '\u00A0')}'}';
     void edit() => showEditGoalSheet(context, goal);
     final child = goal.status == GoalStatus.completed
         ? CompletedGoalCard(
@@ -156,9 +157,6 @@ int _byTargetDate(Goal a, Goal b) {
   if (db == null) return -1;
   return da.compareTo(db);
 }
-
-String _formatDate(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 Future<void> showAddGoalSheet(BuildContext context) {
   return showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => const _GoalSheet());
@@ -311,7 +309,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Target date (optional)'),
-            subtitle: Text(_targetDate == null ? 'None set' : _formatDate(_targetDate!)),
+            subtitle: Text(_targetDate == null ? 'None set' : fullDate(_targetDate!)),
             trailing: const Icon(Icons.calendar_today),
             onTap: _pickDate,
           ),

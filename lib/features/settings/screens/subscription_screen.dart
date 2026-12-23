@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../data/subscription_api.dart';
@@ -58,7 +59,7 @@ class SubscriptionScreen extends ConsumerWidget {
                       Text(
                         'CURRENT PLAN',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).extension<AppSemanticColors>()?.textMuted,
+                          color: context.tokens.muted,
                           letterSpacing: 0.8,
                         ),
                       ),
@@ -100,11 +101,11 @@ class _TierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isPro ? Theme.of(context).colorScheme.primary : semantic?.accentChipBg,
+        color: isPro ? Theme.of(context).colorScheme.primary : tokens.primaryContainer,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(

@@ -80,7 +80,7 @@ class _InstrumentComparisonScreenState extends ConsumerState<InstrumentCompariso
     });
     final comparison = ref.watch(comparisonControllerProvider);
     final controller = ref.read(comparisonControllerProvider.notifier);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     // The chart isn't useful while the ticker keyboard is up, and its fixed
     // 220px height is what pushes the non-scrollable Column into overflow
     // once chips wrap to a second line with the keyboard open. Collapsing
@@ -190,7 +190,7 @@ class _InstrumentComparisonScreenState extends ConsumerState<InstrumentCompariso
                         ? Center(
                             child: Text(
                               'Add up to $maxComparisonEntries tickers to compare',
-                              style: TextStyle(color: semantic?.textMuted),
+                              style: TextStyle(color: tokens.muted),
                             ),
                           )
                         : _ComparisonLineChart(entries: comparison.entries, percentMode: comparison.percentMode),
@@ -347,8 +347,8 @@ class _SummaryTab extends StatelessWidget {
       return const Center(child: Text('Add at least one ticker with price history'));
     }
     final stats = [for (final e in ready) _EntryStats(e, periodYears, _lineColor(context, entries, e))];
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
+    final tokens = context.tokens;
+    final headerStyle = captionStyle(context, color: tokens.muted, weight: FontWeight.w600);
     Widget money(String v) => Text(v, style: moneyRowStyle(context));
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -462,11 +462,11 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(label, style: captionStyle(context, color: tokens.muted)),
         Text(value, style: moneyRowStyle(context)),
       ],
     );
@@ -484,7 +484,7 @@ class _CorrelationTab extends StatelessWidget {
       return const Center(child: Text('Add at least 2 tickers with price history to see correlation'));
     }
     final returns = {for (final e in ready) e.ticker: risk.calcDailyReturns(e.data.map((p) => p.close.toDouble()).toList())};
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final t = context.tokens;
     // Correlation isn't good or bad, so neither end is red (J4): aligned
     // reads in forest, inverse in clay, from the chart ramp.
@@ -548,7 +548,7 @@ class _CorrelationTab extends StatelessWidget {
                           child: Text(
                             e.ticker,
                             textAlign: TextAlign.center,
-                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
+                            style: captionStyle(context, color: tokens.muted, weight: FontWeight.w600),
                           ),
                         ),
                     ]),
@@ -558,7 +558,7 @@ class _CorrelationTab extends StatelessWidget {
                           padding: const EdgeInsets.all(8),
                           child: Text(
                             rowEntry.ticker,
-                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
+                            style: captionStyle(context, color: tokens.muted, weight: FontWeight.w600),
                           ),
                         ),
                         for (final colEntry in ready)
@@ -575,7 +575,7 @@ class _CorrelationTab extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 style: captionStyle(
                                   context,
-                                  color: isDiagonal ? semantic?.textMuted : textColorFor(r),
+                                  color: isDiagonal ? tokens.muted : textColorFor(r),
                                   weight: FontWeight.w600,
                                 ),
                               ),
@@ -588,7 +588,7 @@ class _CorrelationTab extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Text('Inverse', style: captionStyle(context, color: semantic?.textMuted)),
+                  Text('Inverse', style: captionStyle(context, color: tokens.muted)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Container(
@@ -600,7 +600,7 @@ class _CorrelationTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('Aligned', style: captionStyle(context, color: semantic?.textMuted)),
+                  Text('Aligned', style: captionStyle(context, color: tokens.muted)),
                 ],
               ),
             ],
@@ -671,13 +671,13 @@ class _FactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: semantic?.textMuted)),
+          Text(label, style: TextStyle(color: tokens.muted)),
           Text(value),
         ],
       ),

@@ -93,13 +93,13 @@ class PortfolioDetailScreen extends ConsumerWidget {
                         child: Text(
                           '${holdings.length} holding${holdings.length == 1 ? '' : 's'}'
                           '${portfolio.description != null ? ' · ${portfolio.description}' : ''}',
-                          style: TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted),
+                          style: TextStyle(color: context.tokens.muted),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).extension<AppSemanticColors>()?.accentChipBg,
+                          color: context.tokens.primaryContainer,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -196,7 +196,7 @@ class _HoldingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return Opacity(
       opacity: holding.isClosed ? 0.5 : 1,
@@ -207,7 +207,7 @@ class _HoldingRow extends StatelessWidget {
         trailing: holding.isClosed
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: semantic?.accentChipBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: tokens.primaryContainer, borderRadius: BorderRadius.circular(999)),
                 child: Text('Closed', style: captionStyle(context, weight: FontWeight.w600)),
               )
             : Row(
@@ -374,8 +374,8 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
       ]));
     }
 
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
+    final tokens = context.tokens;
+    final headerStyle = captionStyle(context, color: tokens.muted, weight: FontWeight.w600);
 
     return Card(
       clipBehavior: Clip.antiAlias,

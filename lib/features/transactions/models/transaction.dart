@@ -18,6 +18,7 @@ class Transaction {
     required this.merchantName,
     required this.notes,
     required this.accountName,
+    this.transferPairId,
   });
 
   final String id;
@@ -31,6 +32,9 @@ class Transaction {
   final String? notes;
   final String? accountName;
 
+  /// Set on both legs of a detected transfer; budgets don't count those.
+  final String? transferPairId;
+
   factory Transaction.fromJson(Map<String, dynamic> json) => Transaction(
         id: json['id'] as String,
         accountId: json['account_id'] as String?,
@@ -42,5 +46,6 @@ class Transaction {
         merchantName: json['merchant_name'] as String?,
         notes: json['notes'] as String?,
         accountName: json['account_name'] as String?,
+        transferPairId: json['transfer_pair_id'] as String?,
       );
 }

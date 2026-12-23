@@ -226,9 +226,13 @@ class _VesselTile extends ConsumerWidget {
       label: '$name, $amount, ${over ? 'over budget' : 'on track'}',
       excludeSemantics: true,
       child: Material(
-        // The shared tonal fill (DEC-021): no border, no shadow.
+        // The shared tonal fill (DEC-021): no shadow, and a 1 dp outline only
+        // when the phone asks for high contrast.
         color: t.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: MediaQuery.highContrastOf(context) ? BorderSide(color: t.outline) : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           // Pushed over Home, so back keeps the scroll position (DEC-008).

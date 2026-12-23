@@ -92,7 +92,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
           // Five labels share 360 dp, so they keep their design size;
           // "Transactions" breaks mid-word at any larger scale.
           child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.0,
+            maxScaleFactor: 1.3,
             child: NavigationBar(
             selectedIndex: widget.navigationShell.currentIndex,
             onDestinationSelected: _select,

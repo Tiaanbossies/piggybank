@@ -42,6 +42,33 @@ void main() {
     verify(() => api.tickerHistory('AAPL', period: '1mo', cancelToken: any(named: 'cancelToken'))).called(1);
   });
 
+  // testWidgets for its fake clock: pump moves the eviction timer on.
+  testWidgets('an unwatched 1mo sparkline is dropped after the TTL, and a re-watch resets it', (tester) async {
+    final container = ProviderContainer(overrides: [portfoliosApiProvider.overrideWithValue(api)]);
+    const key = (ticker: 'AAPL', period: '1mo');
+    Future<void> visit() async {
+      final sub = container.listen(tickerHistoryProvider(key), (_, _) {});
+      await tester.pump();
+      sub.close();
+      await tester.pump();
+    }
+
+    // Counts the calls made since the last count.
+    int calls() => verify(() => api.tickerHistory('AAPL', period: '1mo', cancelToken: any(named: 'cancelToken'))).callCount;
+
+    await visit();
+    await tester.pump(sparklineTtl - const Duration(minutes: 1));
+    await visit();
+    await tester.pump(sparklineTtl - const Duration(minutes: 1));
+    await visit();
+    expect(calls(), 1, reason: 'each visit inside the TTL restarts it');
+
+    await tester.pump(sparklineTtl + const Duration(seconds: 1));
+    await visit();
+    expect(calls(), 1, reason: 'dropped, so fetched again');
+    container.dispose();
+  });
+
   test('a 3mo history is refetched once its last listener closes', () async {
     await readTwice('3mo');
 

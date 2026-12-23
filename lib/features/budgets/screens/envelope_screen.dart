@@ -5,6 +5,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/deferred_delete.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/progress_card.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -21,7 +22,7 @@ import '../providers/budgets_provider.dart';
 final envelopeTransactionsProvider =
     FutureProvider.autoDispose.family<List<Transaction>, String>((ref, budgetId) async {
   // The edit sheet invalidates this on every save, so the list follows.
-  ref.watch(recentTransactionsProvider);
+  ref.watch(recentTransactionsProvider.select((recent) => recent.valueOrNull));
   final api = ref.watch(transactionsApiProvider);
   final period = ref.watch(currentPayPeriodProvider);
   final budgets = await ref.watch(currentMonthBudgetProgressProvider.future);
@@ -40,7 +41,13 @@ final envelopeTransactionsProvider =
         limit: 200,
       ),
   ]);
-  return [for (final page in pages) ...page.items]
+  // Match what the budget counts: the server's category filter is a substring
+  // match ("Car" finds "Healthcare"), and transfers aren't spending.
+  return [
+    for (final (i, page) in pages.indexed)
+      ...page.items.where(
+          (tx) => tx.transferPairId == null && (categories[i] == null || tx.category == categories[i])),
+  ]
     ..sort((a, b) => b.transactionDate.compareTo(a.transactionDate));
 });
 
@@ -58,6 +65,7 @@ class EnvelopeScreen extends ConsumerWidget {
         ?.where((b) => b.id == budgetId)
         .firstOrNull;
     final spent = ref.watch(envelopeTransactionsProvider(budgetId));
+    final hidden = ref.watch(pendingDeletesProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(budget == null ? 'Envelope' : budget.category ?? 'Total')),
@@ -75,6 +83,7 @@ class EnvelopeScreen extends ConsumerWidget {
                     : '${formatZAR(budget.spent)} / ${formatZAR(budget.budgetAmount)}',
               ),
             spent.when(
+              skipLoadingOnReload: true,
               loading: () => const SkeletonRows(count: 4),
               error: (err, _) => InlineError(
                 message: err is ApiError ? err.message : 'Failed to load transactions',
@@ -82,10 +91,14 @@ class EnvelopeScreen extends ConsumerWidget {
                   ..invalidate(currentMonthBudgetProgressProvider)
                   ..invalidate(envelopeTransactionsProvider(budgetId)),
               ),
-              data: (items) => items.isEmpty
+              data: (items) => items.every((tx) => hidden.contains(tx.id))
                   ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Nothing logged here yet.')
                   : GroupCard(
-                      children: [for (final tx in items) PlainTransactionRow(tx, key: ValueKey(tx.id))],
+                      // A deleted row slides out, and grows back on Undo.
+                      children: [
+                        for (final tx in items)
+                          DeleteExit(key: ValueKey(tx.id), id: tx.id, child: PlainTransactionRow(tx)),
+                      ],
                     ),
             ),
           ],

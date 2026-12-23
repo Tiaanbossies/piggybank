@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:piggybank/core/api/api_client.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
+import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/features/chatbot/data/chatbot_api.dart';
 import 'package:piggybank/features/chatbot/providers/chatbot_provider.dart';
 import 'package:piggybank/features/chatbot/screens/chatbot_screen.dart';
@@ -157,8 +158,8 @@ void main() {
             }),
       ]);
       final theme = AppTheme.light();
-      final textMuted = theme.extension<AppSemanticColors>()!.textMuted;
-      final success = theme.extension<AppSemanticColors>()!.success;
+      final textMuted = theme.extension<AppTokens>()!.muted;
+      final success = theme.extension<AppTokens>()!.positive;
 
       await tester.pumpWidget(_wrap(_apiWith(adapter)));
       await tester.pumpAndSettle();
