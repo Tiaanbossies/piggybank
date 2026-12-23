@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
@@ -23,7 +23,7 @@ class AllHoldingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final holdingsAsync = ref.watch(allHoldingsProvider);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return Scaffold(
       appBar: AppBar(title: const Text('All Holdings')),
@@ -42,7 +42,7 @@ class AllHoldingsScreen extends ConsumerWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.trending_up, size: 48, color: semantic?.textMuted),
+                          Icon(Icons.trending_up, size: 48, color: tokens.muted),
                           const SizedBox(height: 16),
                           const Text('No holdings yet', textAlign: TextAlign.center),
                         ],

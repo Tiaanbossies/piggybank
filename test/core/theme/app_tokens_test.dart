@@ -59,9 +59,9 @@ void main() {
       expect(theme.colorScheme.error, tokens.danger);
       expect(theme.scaffoldBackgroundColor, tokens.bg);
       // The legacy extension keeps its names but reads the new values.
-      final semantic = theme.extension<AppSemanticColors>()!;
-      expect(semantic.success, tokens.positive);
-      expect(semantic.textMuted, tokens.muted);
+      final semantic = theme.extension<AppTokens>()!;
+      expect(semantic.positive, tokens.positive);
+      expect(semantic.muted, tokens.muted);
     });
   }
 

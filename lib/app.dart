@@ -96,7 +96,7 @@ class _PiggybankAppState extends ConsumerState<PiggybankApp> with WidgetsBinding
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
-        final clampedScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+        final clampedScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2.0);
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: clampedScaler),
           child: child!,

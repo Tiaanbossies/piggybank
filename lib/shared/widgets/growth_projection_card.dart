@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/calc/growth_projection.dart';
 import '../../core/format/money.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 
 const _horizonYears = [5, 10, 15, 20, 25, 30];
 
@@ -33,7 +34,7 @@ class _GrowthProjectionCardState extends State<GrowthProjectionCard> {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final rate = double.tryParse(_rateController.text) ?? 0;
 
     return Column(
@@ -66,7 +67,7 @@ class _GrowthProjectionCardState extends State<GrowthProjectionCard> {
                 Text(
                   'Hypothetical projection at a constant assumed return — not a forecast. '
                   'Not financial advice.',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 12),
+                  style: captionStyle(context, color: tokens.muted),
                 ),
               ],
             ),
@@ -86,18 +87,18 @@ class _ProjectionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final growth = projected - startingBalance;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('$years years', style: TextStyle(color: semantic?.textMuted, fontSize: 13)),
+        Text('$years years', style: captionStyle(context, color: tokens.muted)),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(formatZAR(projected), style: moneyTextStyle(context, fontSize: 15)),
-            Text('+${formatZAR(growth)}', style: TextStyle(color: semantic?.success, fontSize: 12)),
+            Text(formatZAR(projected), style: moneyRowStyle(context)),
+            Text('+${formatZAR(growth)}', style: captionStyle(context, color: tokens.positive)),
           ],
         ),
       ],

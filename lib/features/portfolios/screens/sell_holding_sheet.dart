@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../models/holding.dart';
 import '../models/trade.dart';
 import '../providers/portfolios_provider.dart';
@@ -126,7 +127,7 @@ class _SellHoldingSheetState extends ConsumerState<_SellHoldingSheet> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Trade date'),
               subtitle: Text(
-                '${_tradeDate.year}-${_tradeDate.month.toString().padLeft(2, '0')}-${_tradeDate.day.toString().padLeft(2, '0')}',
+                fullDate(_tradeDate),
               ),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: _pickDate,

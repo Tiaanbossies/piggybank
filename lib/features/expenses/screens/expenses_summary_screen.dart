@@ -155,7 +155,7 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -176,13 +176,13 @@ class _CategoryRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${bucket.count} transaction${bucket.count == 1 ? '' : 's'}',
-                  style: TextStyle(color: semantic?.textMuted, fontSize: 13),
+                  style: captionStyle(context, color: tokens.muted),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          Text(formatZAR(bucket.total), style: moneyTextStyle(context, fontSize: 15)),
+          Text(formatZAR(bucket.total), style: moneyRowStyle(context)),
         ],
       ),
     );

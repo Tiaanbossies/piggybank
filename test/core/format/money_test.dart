@@ -34,4 +34,12 @@ void main() {
       expect(formatZAR('5482000.00'), 'R\u00A05\u00A0482\u00A0000,00');
     });
   });
+
+  test('formatPercent and formatNumber use a decimal comma and U+2212', () {
+    expect(formatPercent(12.34), '12,3%');
+    expect(formatPercent(-2, decimals: 2, signed: true), '\u22122,00%');
+    expect(formatPercent(4.5, signed: true), '+4,5%');
+    expect(formatPercent(-0.01, signed: true), '0,0%');
+    expect(formatNumber(1.5), '1,50');
+  });
 }

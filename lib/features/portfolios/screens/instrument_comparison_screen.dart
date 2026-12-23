@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/calc/chart_utils.dart';
 import '../../../core/calc/risk_metrics.dart' as risk;
+import '../../../core/format/dates.dart';
+import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -78,7 +80,7 @@ class _InstrumentComparisonScreenState extends ConsumerState<InstrumentCompariso
     });
     final comparison = ref.watch(comparisonControllerProvider);
     final controller = ref.read(comparisonControllerProvider.notifier);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     // The chart isn't useful while the ticker keyboard is up, and its fixed
     // 220px height is what pushes the non-scrollable Column into overflow
     // once chips wrap to a second line with the keyboard open. Collapsing
@@ -188,7 +190,7 @@ class _InstrumentComparisonScreenState extends ConsumerState<InstrumentCompariso
                         ? Center(
                             child: Text(
                               'Add up to $maxComparisonEntries tickers to compare',
-                              style: TextStyle(color: semantic?.textMuted),
+                              style: TextStyle(color: tokens.muted),
                             ),
                           )
                         : _ComparisonLineChart(entries: comparison.entries, percentMode: comparison.percentMode),
@@ -250,7 +252,7 @@ Color _lineColor(BuildContext context, List<ComparisonEntry> all, ComparisonEntr
   return series[(index < 0 ? 0 : index) % series.length];
 }
 
-String _pct(double v, {int decimals = 1}) => '${(v * 100).toStringAsFixed(decimals)}%';
+String _pct(double v, {int decimals = 1}) => formatPercent(v * 100, decimals: decimals);
 
 class _ComparisonLineChart extends StatelessWidget {
   const _ComparisonLineChart({required this.entries, required this.percentMode});
@@ -312,7 +314,7 @@ class _ComparisonLineChart extends StatelessWidget {
         lineTouchData: chartTouch(
           context,
           haptics,
-          label: (y) => percentMode ? '${y.toStringAsFixed(1)}%' : y.toStringAsFixed(2),
+          label: (y) => percentMode ? formatPercent(y) : formatNumber(y),
         ),
         lineBarsData: [
           for (final e in ready)
@@ -345,8 +347,8 @@ class _SummaryTab extends StatelessWidget {
       return const Center(child: Text('Add at least one ticker with price history'));
     }
     final stats = [for (final e in ready) _EntryStats(e, periodYears, _lineColor(context, entries, e))];
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
+    final tokens = context.tokens;
+    final headerStyle = captionStyle(context, color: tokens.muted, weight: FontWeight.w600);
     Widget money(String v) => Text(v, style: moneyRowStyle(context));
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -384,7 +386,7 @@ class _SummaryTab extends StatelessWidget {
                   DataCell(money(_pct(s.annualisedReturn))),
                   DataCell(money(_pct(s.volatility))),
                   DataCell(money(_pct(s.maxDrawdown))),
-                  DataCell(money(s.sharpeRatio.toStringAsFixed(2))),
+                  DataCell(money(formatNumber(s.sharpeRatio))),
                   DataCell(money(s.dividendYield != null ? _pct(s.dividendYield! / 100) : '—')),
                 ]),
             ],
@@ -443,7 +445,7 @@ class _RiskMetricCard extends StatelessWidget {
                 _Stat('Annualised return', _pct(stats.annualisedReturn)),
                 _Stat('Volatility (ann.)', _pct(stats.volatility)),
                 _Stat('Max drawdown', _pct(stats.maxDrawdown)),
-                _Stat('Sharpe ratio', stats.sharpeRatio.toStringAsFixed(2)),
+                _Stat('Sharpe ratio', formatNumber(stats.sharpeRatio)),
               ],
             ),
           ],
@@ -460,11 +462,11 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: captionStyle(context, color: semantic?.textMuted)),
+        Text(label, style: captionStyle(context, color: tokens.muted)),
         Text(value, style: moneyRowStyle(context)),
       ],
     );
@@ -482,7 +484,7 @@ class _CorrelationTab extends StatelessWidget {
       return const Center(child: Text('Add at least 2 tickers with price history to see correlation'));
     }
     final returns = {for (final e in ready) e.ticker: risk.calcDailyReturns(e.data.map((p) => p.close.toDouble()).toList())};
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final t = context.tokens;
     // Correlation isn't good or bad, so neither end is red (J4): aligned
     // reads in forest, inverse in clay, from the chart ramp.
@@ -546,7 +548,7 @@ class _CorrelationTab extends StatelessWidget {
                           child: Text(
                             e.ticker,
                             textAlign: TextAlign.center,
-                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
+                            style: captionStyle(context, color: tokens.muted, weight: FontWeight.w600),
                           ),
                         ),
                     ]),
@@ -556,7 +558,7 @@ class _CorrelationTab extends StatelessWidget {
                           padding: const EdgeInsets.all(8),
                           child: Text(
                             rowEntry.ticker,
-                            style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
+                            style: captionStyle(context, color: tokens.muted, weight: FontWeight.w600),
                           ),
                         ),
                         for (final colEntry in ready)
@@ -569,11 +571,11 @@ class _CorrelationTab extends StatelessWidget {
                               color: bg,
                               padding: const EdgeInsets.all(8),
                               child: Text(
-                                r.toStringAsFixed(2),
+                                formatNumber(r),
                                 textAlign: TextAlign.center,
                                 style: captionStyle(
                                   context,
-                                  color: isDiagonal ? semantic?.textMuted : textColorFor(r),
+                                  color: isDiagonal ? tokens.muted : textColorFor(r),
                                   weight: FontWeight.w600,
                                 ),
                               ),
@@ -586,7 +588,7 @@ class _CorrelationTab extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Text('Inverse', style: captionStyle(context, color: semantic?.textMuted)),
+                  Text('Inverse', style: captionStyle(context, color: tokens.muted)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Container(
@@ -598,7 +600,7 @@ class _CorrelationTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('Aligned', style: captionStyle(context, color: semantic?.textMuted)),
+                  Text('Aligned', style: captionStyle(context, color: tokens.muted)),
                 ],
               ),
             ],
@@ -647,7 +649,7 @@ class _FactsheetTab extends StatelessWidget {
                     ),
                     _FactRow(
                       'Inception',
-                      lookup.inceptionDate != null ? lookup.inceptionDate!.toIso8601String().substring(0, 10) : '—',
+                      lookup.inceptionDate != null ? fullDate(lookup.inceptionDate!) : '—',
                     ),
                   ] else
                     const Text('No factsheet data available'),
@@ -669,13 +671,13 @@ class _FactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: semantic?.textMuted)),
+          Text(label, style: TextStyle(color: tokens.muted)),
           Text(value),
         ],
       ),

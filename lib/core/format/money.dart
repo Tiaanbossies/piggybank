@@ -39,3 +39,15 @@ String _groupWithSpaces(double value) {
   final groupedInt = buffer.toString().split('').reversed.join();
   return '$groupedInt,$decPart';
 }
+
+/// en-ZA number: decimal comma and a U+2212 minus. [signed] adds "+" to
+/// positive values. A value that rounds to zero carries no sign.
+String formatNumber(num value, {int decimals = 2, bool signed = false}) {
+  final fixed = value.abs().toStringAsFixed(decimals);
+  final sign = double.parse(fixed) == 0 ? '' : (value < 0 ? '\u2212' : (signed ? '+' : ''));
+  return '$sign${fixed.replaceAll('.', ',')}';
+}
+
+/// [formatNumber] with a "%" straight after it: the app's one percent format.
+String formatPercent(num value, {int decimals = 1, bool signed = false}) =>
+    '${formatNumber(value, decimals: decimals, signed: signed)}%';

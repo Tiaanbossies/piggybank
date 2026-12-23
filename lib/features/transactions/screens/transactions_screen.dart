@@ -441,7 +441,7 @@ class _TransactionFilterSheet extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               title: const Text('From date'),
               subtitle: filters.dateFrom != null
-                  ? Text('${filters.dateFrom!.year}-${filters.dateFrom!.month.toString().padLeft(2, '0')}-${filters.dateFrom!.day.toString().padLeft(2, '0')}')
+                  ? Text(fullDate(filters.dateFrom!))
                   : const Text('Not set'),
               trailing: const Icon(Icons.calendar_today),
               onTap: () async {
@@ -460,7 +460,7 @@ class _TransactionFilterSheet extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               title: const Text('To date'),
               subtitle: filters.dateTo != null
-                  ? Text('${filters.dateTo!.year}-${filters.dateTo!.month.toString().padLeft(2, '0')}-${filters.dateTo!.day.toString().padLeft(2, '0')}')
+                  ? Text(fullDate(filters.dateTo!))
                   : const Text('Not set'),
               trailing: const Icon(Icons.calendar_today),
               onTap: () async {

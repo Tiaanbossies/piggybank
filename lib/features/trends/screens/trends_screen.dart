@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -86,14 +85,20 @@ class _SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        if (subtitle != null)
-          Text(subtitle!, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: semantic?.textMuted, fontWeight: FontWeight.w400, letterSpacing: 0)),
-      ],
+    final tokens = context.tokens;
+    return SizedBox(
+      width: double.infinity,
+      // The subtitle drops to its own line when the two don't fit.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.s8,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          if (subtitle != null)
+            Text(subtitle!, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.muted, fontWeight: FontWeight.w400, letterSpacing: 0)),
+        ],
+      ),
     );
   }
 }
@@ -113,14 +118,15 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-Widget _loadingCard() => const AppSkeleton(
-      key: ValueKey('loading'),
+Widget _loadingCard() => AppSkeleton(
+      key: const ValueKey('loading'),
       child: _SectionCard(
-        child: SizedBox(
-          height: 56,
-          child: Column(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            spacing: AppSpace.s12,
             children: [Text('Placeholder title'), Text('Placeholder line of detail')],
           ),
         ),
@@ -187,8 +193,7 @@ class _NetWorthTrendHero extends ConsumerWidget {
     final last = sorted.last;
     if (first.netWorth == Decimal.zero) return null;
     final pct = (last.netWorth - first.netWorth).toDouble() / first.netWorth.abs().toDouble() * 100;
-    final sign = pct >= 0 ? '+' : '';
-    return '$sign${pct.toStringAsFixed(1)}% since ${monthLabel(first.snapshotDate)}';
+    return '${formatPercent(pct, signed: true)} since ${monthLabel(first.snapshotDate)}';
   }
 }
 
@@ -201,7 +206,7 @@ class _BudgetAdherenceTrend extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final trendAsync = ref.watch(budgetAdherenceTrendProvider);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return _asyncSection(
       context,
@@ -244,7 +249,7 @@ class _BudgetAdherenceTrend extends ConsumerWidget {
                       child: Row(
                         children: [
                           Expanded(child: Text(month.label, style: Theme.of(context).textTheme.titleMedium)),
-                          Text('No budget set', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: semantic?.textMuted, fontWeight: FontWeight.w400, letterSpacing: 0)),
+                          Text('No budget set', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.muted, fontWeight: FontWeight.w400, letterSpacing: 0)),
                         ],
                       ),
                     ),
@@ -375,7 +380,7 @@ class _RecurringExpensesList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recurringAsync = ref.watch(recurringExpensesProvider);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,7 +422,7 @@ class _RecurringExpensesList extends ConsumerWidget {
                           Text(
                             '${formatZAR(item.avgAmount)} avg',
                             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: semantic?.textMuted,
+                              color: tokens.muted,
                               fontWeight: FontWeight.w400,
                               letterSpacing: 0,
                             ),

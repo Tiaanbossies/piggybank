@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_error.dart';
-import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -21,12 +20,12 @@ import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../../../shared/widgets/icon_chip.dart';
-import '../../../shared/widgets/mascot_moment.dart';
 import '../../../shared/widgets/progress_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/tab_app_bar.dart';
 import '../../budgets/models/budget.dart';
 import '../../budgets/providers/budgets_provider.dart';
+import '../../budgets/screens/envelope_screen.dart';
 import '../../detection/providers/detection_provider.dart';
 import '../../detection/screens/detection_settings_screen.dart';
 import '../../detection/widgets/review_banner.dart';
@@ -40,13 +39,13 @@ import '../../plan/screens/plan_screen.dart';
 import '../../savings/providers/savings_provider.dart';
 import '../../summaries/providers/pending_net_worth.dart';
 import '../../summaries/providers/summaries_provider.dart';
-import '../../transactions/category_icons.dart';
 import '../../transactions/providers/transactions_provider.dart';
-import '../../transactions/widgets/signed_amount.dart';
+import '../../transactions/widgets/plain_transaction_row.dart';
 import '../../transactions/widgets/transaction_sheet.dart';
 import '../../updates/models/latest_release.dart';
 import '../../updates/providers/updates_provider.dart';
 import '../providers/home_haptics_provider.dart';
+import '../providers/left_to_spend_provider.dart';
 import '../widgets/left_to_spend_hero.dart';
 
 /// Fixed v1 layout per DESIGN.md § Dashboard/Home: hero net-worth card,
@@ -111,6 +110,7 @@ class DashboardScreen extends ConsumerWidget {
               _NeedsAttention(),
               SizedBox(height: AppSpace.sectionGap - AppSpace.rowGap),
               _RecentTransactionsPreview(),
+              _PennyFootLine(),
             ],
           ),
         ),
@@ -181,10 +181,23 @@ class _VesselTiles extends ConsumerWidget {
       key: const Key('home-vessels'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final b in ordered)
+        for (final b in ordered.take(4))
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
             child: _VesselTile(budget: b),
+          ),
+        // Four tiles, then the rest on Plan (DEC-005).
+        if (ordered.length > 4)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('home-envelopes-see-all'),
+              onPressed: () {
+                ref.read(planSegmentProvider.notifier).state = PlanSegment.budgets;
+                context.go('/plan');
+              },
+              child: const Text('See all'),
+            ),
           ),
       ],
     );
@@ -213,15 +226,18 @@ class _VesselTile extends ConsumerWidget {
       label: '$name, $amount, ${over ? 'over budget' : 'on track'}',
       excludeSemantics: true,
       child: Material(
-        // The shared tonal fill (DEC-021): no border, no shadow.
+        // The shared tonal fill (DEC-021): no shadow, and a 1 dp outline only
+        // when the phone asks for high contrast.
         color: t.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: MediaQuery.highContrastOf(context) ? BorderSide(color: t.outline) : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () {
-            ref.read(planSegmentProvider.notifier).state = PlanSegment.budgets;
-            context.go('/plan');
-          },
+          // Pushed over Home, so back keeps the scroll position (DEC-008).
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => EnvelopeScreen(budgetId: budget.id))),
           // At least 48 dp tall: the tile is 64 dp with its padding.
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 64),
@@ -231,13 +247,19 @@ class _VesselTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
+                  // Side by side, stacked once the text is large.
+                  Flex(
+                    direction: context.largeText ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: context.largeText ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
+                      Flexible(
+                        flex: context.largeText ? 0 : 1,
+                        fit: context.largeText ? FlexFit.loose : FlexFit.tight,
                         child: Text(
                           name,
                           style: text.titleSmall?.copyWith(color: t.ink),
-                          maxLines: 1,
+                          maxLines: context.largeText ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -298,7 +320,7 @@ class _FirstRunCard extends ConsumerWidget {
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
             children: [
-              FilledButton(
+              OutlinedButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportsScreen())),
                 child: const Text('Import a statement'),
               ),
@@ -410,17 +432,7 @@ class _SavingsCard extends ConsumerWidget {
       },
       child: Row(
         children: [
-          // Celebrating Penny only when the target is met (visual spec §2):
-          // a pop and one medium tap, at most once a day (M39).
-          if (overview.targetMet)
-            const MascotMoment(
-              asset: MascotMoment.celebrating,
-              size: 40,
-              motion: MascotMotion.pop,
-              kind: 'savings-target-met',
-            )
-          else
-            const IconChip(icon: Icons.savings_outlined, size: 40),
+          const IconChip(icon: Icons.savings_outlined, size: 40),
           const SizedBox(width: AppSpace.s12),
           Expanded(
             child: Column(
@@ -641,7 +653,7 @@ class _RecentTransactionsPreview extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Recent transactions', style: text.titleMedium),
+            Expanded(child: Text('Recent transactions', style: text.titleMedium)),
             TextButton(
               onPressed: () => context.go('/transactions'),
               child: const Text('See all'),
@@ -684,27 +696,7 @@ class _RecentTransactionsPreview extends ConsumerWidget {
                   for (final (i, tx) in page.items.indexed)
                     StaggerIn(
                       index: i,
-                      child: GroupRow(
-                        key: ValueKey('home-recent-${tx.id}'),
-                        leadingIcon: categoryIcon(
-                          tx.category,
-                          isExpense: tx.transactionType.name == 'expense',
-                          isTransfer: tx.transactionType.name == 'transfer',
-                        ),
-                        family: categoryFamily(tx.category),
-                        title: tx.merchantName ?? tx.description ?? tx.category,
-                        // Dated, so "did that coffee go in yet?" is answered
-                        // here instead of on the full Transactions list.
-                        subtitle: '${tx.category} · ${dayLabel(
-                          tx.transactionDate,
-                          withYear: tx.transactionDate.year != clock.now().year,
-                        )}',
-                        trailing: SignedAmount.of(tx),
-                        // Same sheet a Transactions row opens: the details,
-                        // editable, with Delete (QA Home 1).
-                        // Home's edits stay silent: only a new log buzzes (DEC-024).
-                        onTap: () => showTransactionSheet(context, existing: tx, haptic: false),
-                      ),
+                      child: PlainTransactionRow(tx, key: ValueKey('home-recent-${tx.id}')),
                     ),
                 ],
               );
@@ -712,6 +704,35 @@ class _RecentTransactionsPreview extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Penny's one place on Home (DEC-030): a line of text at the foot, only when
+/// the figure needs turning into a decision (near the line, with days left).
+/// Nothing on a quiet day, and nothing over budget, where the hero already
+/// says it. Silent to screen readers (DEC-018).
+class _PennyFootLine extends ConsumerWidget {
+  const _PennyFootLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(leftToSpendProvider).valueOrNull;
+    final spentToday = ref.watch(todaySpendProvider).valueOrNull;
+    final days = ref.watch(currentPayPeriodProvider).daysLeftAfter(clock.now());
+    if (value is! UnderBudget || (value.spentShare ?? 0) < nearTheLineShare) return const SizedBox.shrink();
+    if (spentToday == null || spentToday == Decimal.zero || days <= 0) return const SizedBox.shrink();
+    final perDay = (value.amount.toDouble() / days).floor();
+    if (perDay <= 0) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.sectionGap),
+        child: Text(
+          'About ${formatZAR(perDay)} a day keeps you inside this month.',
+          key: const Key('home-penny-line'),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.tokens.muted),
+        ),
+      ),
     );
   }
 }

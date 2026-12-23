@@ -40,7 +40,7 @@ class PortfolioDetailScreen extends ConsumerWidget {
   const PortfolioDetailScreen({required this.portfolio, super.key});
   final Portfolio portfolio;
 
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,13 +93,13 @@ class PortfolioDetailScreen extends ConsumerWidget {
                         child: Text(
                           '${holdings.length} holding${holdings.length == 1 ? '' : 's'}'
                           '${portfolio.description != null ? ' · ${portfolio.description}' : ''}',
-                          style: TextStyle(color: Theme.of(context).extension<AppSemanticColors>()?.textMuted),
+                          style: TextStyle(color: context.tokens.muted),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).extension<AppSemanticColors>()?.accentChipBg,
+                          color: context.tokens.primaryContainer,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -196,7 +196,7 @@ class _HoldingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return Opacity(
       opacity: holding.isClosed ? 0.5 : 1,
@@ -207,7 +207,7 @@ class _HoldingRow extends StatelessWidget {
         trailing: holding.isClosed
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: semantic?.accentChipBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: tokens.primaryContainer, borderRadius: BorderRadius.circular(999)),
                 child: Text('Closed', style: captionStyle(context, weight: FontWeight.w600)),
               )
             : Row(
@@ -259,7 +259,7 @@ class _DayChange extends ConsumerWidget {
         final pct = (last - prev) / prev * 100;
         final up = pct > 0;
         return Text(
-          '${up ? '+' : (pct < 0 ? '\u2212' : '')}${pct.abs().toStringAsFixed(2)}%',
+          formatPercent(pct, decimals: 2, signed: true),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: up ? t.positive : t.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -356,25 +356,26 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
 
       rows.add(DataRow(cells: [
         DataCell(Text(h.ticker)),
-        DataCell(Text(formatZAR(marketValue))),
+        DataCell(MoneyText(marketValue, size: MoneySize.dense)),
         DataCell(
           SizedBox(
             width: 64,
             child: TextFormField(
-              initialValue: yieldPct == 0 ? '' : yieldPct.toString(),
+              initialValue: yieldPct == 0 ? '' : yieldPct.toString().replaceAll('.', ','),
+              textAlign: TextAlign.right,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(suffixText: '%', isDense: true),
-              onChanged: (value) => setState(() => _yields[h.id] = double.tryParse(value) ?? 0),
+              onChanged: (value) => setState(() => _yields[h.id] = double.tryParse(value.replaceAll(',', '.')) ?? 0),
             ),
           ),
         ),
-        DataCell(Text(formatZAR(annual))),
-        DataCell(Text(formatZAR(monthly))),
+        DataCell(MoneyText(annual, size: MoneySize.dense)),
+        DataCell(MoneyText(monthly, size: MoneySize.dense)),
       ]));
     }
 
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final headerStyle = captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600);
+    final tokens = context.tokens;
+    final headerStyle = captionStyle(context, color: tokens.muted, weight: FontWeight.w600);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -388,10 +389,10 @@ class _ProjectedIncomeTableState extends State<_ProjectedIncomeTable> {
           horizontalMargin: 16,
           columns: [
             DataColumn(label: Text('Ticker', style: headerStyle)),
-            DataColumn(label: Text('Value', style: headerStyle)),
-            DataColumn(label: Text('Yield', style: headerStyle)),
-            DataColumn(label: Text('Annual', style: headerStyle)),
-            DataColumn(label: Text('Monthly', style: headerStyle)),
+            DataColumn(label: Text('Value', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Yield', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Annual', style: headerStyle), numeric: true),
+            DataColumn(label: Text('Monthly', style: headerStyle), numeric: true),
           ],
           rows: [
             ...rows,

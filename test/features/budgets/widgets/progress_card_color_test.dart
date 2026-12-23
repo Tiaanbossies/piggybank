@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
+import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/shared/widgets/app_card.dart';
 import 'package:piggybank/shared/widgets/progress_card.dart';
 
@@ -10,7 +11,7 @@ import 'package:piggybank/shared/widgets/progress_card.dart';
 /// with the theme's semantic `danger` colour; otherwise it uses the
 /// colour scheme's `primary` (on-track/green-ish per the brand palette).
 void main() {
-  Future<AppSemanticColors> pumpAndGetSemantics(WidgetTester tester, {required bool overBudget}) async {
+  Future<AppTokens> pumpAndGetSemantics(WidgetTester tester, {required bool overBudget}) async {
     late BuildContext capturedContext;
     await tester.pumpWidget(
       MaterialApp(
@@ -28,7 +29,7 @@ void main() {
         ),
       ),
     );
-    return Theme.of(capturedContext).extension<AppSemanticColors>()!;
+    return Theme.of(capturedContext).extension<AppTokens>()!;
   }
 
   testWidgets('on-track budget colours the progress bar with the primary colour, not danger', (tester) async {
@@ -56,7 +57,7 @@ void main() {
     final semantics = await pumpAndGetSemantics(tester, overBudget: false);
 
     final footnote = tester.widget<Text>(find.text('footnote'));
-    expect(footnote.style?.color, semantics.textMuted);
+    expect(footnote.style?.color, semantics.muted);
   });
 
   testWidgets('the progress bar value is clamped to 1.0 even when pct exceeds 100%', (tester) async {

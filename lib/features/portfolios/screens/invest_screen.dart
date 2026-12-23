@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/motion/container_transform.dart';
@@ -115,21 +116,21 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.trending_up, size: 48, color: semantic?.textMuted),
+            Icon(Icons.trending_up, size: 48, color: tokens.muted),
             const SizedBox(height: 16),
             Text('No investments yet', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               'Create a portfolio to start tracking your investments.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: semantic?.textMuted),
+              style: TextStyle(color: tokens.muted),
             ),
             const SizedBox(height: 24),
             ElevatedButton(
@@ -171,24 +172,29 @@ class _OverviewSection extends ConsumerWidget {
             AppCard(
               // Aligned on the figures, so a label that wraps on a narrow
               // phone lifts itself rather than dropping its figure.
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: _StatColumn(
-                      label: 'Gain if sold today',
-                      value: signedPl(overview.unrealizedPl),
-                      color: plColor(t, overview.unrealizedPl),
-                    ),
+              child: Builder(builder: (context) {
+                final stats = [
+                  _StatColumn(
+                    label: 'Gain if sold today',
+                    value: signedPl(overview.unrealizedPl),
+                    color: plColor(t, overview.unrealizedPl),
                   ),
-                  Expanded(
-                    child: _StatColumn(label: "Year's dividends", value: formatZAR(overview.ytdDividends)),
-                  ),
-                  Expanded(
-                    child: _StatColumn(label: 'Portfolios', value: '${overview.portfolioCount}'),
-                  ),
-                ],
-              ),
+                  _StatColumn(label: "Year's dividends", value: formatZAR(overview.ytdDividends)),
+                  _StatColumn(label: 'Portfolios', value: '${overview.portfolioCount}'),
+                ];
+                // Three columns break words apart at large text, so stack them.
+                if (context.largeText) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpace.s12,
+                    children: stats,
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [for (final stat in stats) Expanded(child: stat)],
+                );
+              }),
             ),
             if (overview.allocation.isNotEmpty) ...[
               const SizedBox(height: AppSpace.rowGap),

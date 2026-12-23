@@ -142,13 +142,6 @@ abstract final class AppTheme {
       textTheme: textTheme,
       extensions: [
         t,
-        AppSemanticColors(
-          success: t.positive,
-          danger: t.danger,
-          textMuted: t.muted,
-          accentChipBg: t.primaryContainer,
-          dangerChipBg: t.dangerContainer,
-        ),
       ],
       appBarTheme: AppBarTheme(
         backgroundColor: t.bg,
@@ -383,53 +376,5 @@ class _ReducedMotionAwarePageTransitionsBuilder extends PageTransitionsBuilder {
   ) {
     if (context != null && MediaQuery.disableAnimationsOf(context)) return child;
     return _delegate.buildTransitions<T>(route, context, animation, secondaryAnimation, child);
-  }
-}
-
-/// Success/danger/muted/chip-background roles kept under their original
-/// names so the ~34 widgets that read them carry over unchanged; the values
-/// now come from [AppTokens]. New code reads `context.tokens` directly.
-class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
-  const AppSemanticColors({
-    required this.success,
-    required this.danger,
-    required this.textMuted,
-    required this.accentChipBg,
-    required this.dangerChipBg,
-  });
-
-  final Color success;
-  final Color danger;
-  final Color textMuted;
-  final Color accentChipBg;
-  final Color dangerChipBg;
-
-  @override
-  AppSemanticColors copyWith({
-    Color? success,
-    Color? danger,
-    Color? textMuted,
-    Color? accentChipBg,
-    Color? dangerChipBg,
-  }) {
-    return AppSemanticColors(
-      success: success ?? this.success,
-      danger: danger ?? this.danger,
-      textMuted: textMuted ?? this.textMuted,
-      accentChipBg: accentChipBg ?? this.accentChipBg,
-      dangerChipBg: dangerChipBg ?? this.dangerChipBg,
-    );
-  }
-
-  @override
-  AppSemanticColors lerp(ThemeExtension<AppSemanticColors>? other, double t) {
-    if (other is! AppSemanticColors) return this;
-    return AppSemanticColors(
-      success: Color.lerp(success, other.success, t)!,
-      danger: Color.lerp(danger, other.danger, t)!,
-      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
-      accentChipBg: Color.lerp(accentChipBg, other.accentChipBg, t)!,
-      dangerChipBg: Color.lerp(dangerChipBg, other.dangerChipBg, t)!,
-    );
   }
 }

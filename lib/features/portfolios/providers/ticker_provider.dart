@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,12 +17,22 @@ final tickerSearchProvider = FutureProvider.autoDispose.family<List<TickerSearch
 
 typedef TickerHistoryKey = ({String ticker, String period});
 
+/// How long an unwatched 1-month sparkline stays cached.
+const sparklineTtl = Duration(minutes: 10);
+
 /// Keyed by ticker+period — feeds both the holdings-list sparkline
 /// (period: '1mo') and the holding detail sheet's price chart.
 final tickerHistoryProvider = FutureProvider.autoDispose.family<TickerHistory, TickerHistoryKey>((ref, key) {
   final cancel = CancelToken();
   ref.onDispose(cancel.cancel);
-  // shortcut: 1mo sparklines never evict, bounded by holdings viewed this session; add a TTL if memory shows up.
-  if (key.period == '1mo') ref.keepAlive();
+  // Sparklines (1mo) stay cached between visits, then drop, so a long session
+  // neither refetches on every return nor holds stale prices.
+  if (key.period == '1mo') {
+    final link = ref.keepAlive();
+    Timer? eviction;
+    ref.onCancel(() => eviction = Timer(sparklineTtl, link.close));
+    ref.onResume(() => eviction?.cancel());
+    ref.onDispose(() => eviction?.cancel());
+  }
   return ref.watch(portfoliosApiProvider).tickerHistory(key.ticker, period: key.period, cancelToken: cancel);
 });

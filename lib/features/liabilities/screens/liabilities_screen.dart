@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
@@ -48,7 +50,7 @@ const _liabilityTypeIcons = {
 class LiabilitiesScreen extends ConsumerWidget {
   const LiabilitiesScreen({super.key});
 
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,7 +116,7 @@ class _LiabilityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => LiabilityDetailScreen(liability: liability)),
@@ -137,15 +139,15 @@ class _LiabilityRow extends StatelessWidget {
                       Text(
                         liability.name,
                         style: Theme.of(context).textTheme.titleMedium,
-                        maxLines: 1,
+                        maxLines: context.largeText ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (liabilityTypeLabels[liability.liabilityType] != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           liabilityTypeLabels[liability.liabilityType]!,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: semantic?.textMuted),
-                          maxLines: 1,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.muted),
+                          maxLines: context.largeText ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -182,7 +184,7 @@ class _PayoffProgress extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final progressAsync = ref.watch(liabilityProgressProvider(liabilityId));
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return progressAsync.when(
       loading: () => const SizedBox.shrink(),
@@ -197,7 +199,7 @@ class _PayoffProgress extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: pct.clamp(0.0, 1.0),
                   minHeight: 6,
-                  backgroundColor: semantic?.accentChipBg,
+                  backgroundColor: tokens.primaryContainer,
                 ),
               ),
             ),
@@ -209,9 +211,6 @@ class _PayoffProgress extends ConsumerWidget {
     );
   }
 }
-
-String _formatYmd(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class _LiabilitySheet extends ConsumerStatefulWidget {
   const _LiabilitySheet({this.existing});
@@ -383,7 +382,7 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Statement date'),
-                subtitle: Text(_formatYmd(_statementDate)),
+                subtitle: Text(fullDate(_statementDate)),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: _pickStatementDate,
               ),
@@ -415,7 +414,7 @@ class _LiabilitySheetState extends ConsumerState<_LiabilitySheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Start date'),
-                subtitle: Text('${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}'),
+                subtitle: Text(fullDate(_startDate)),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: _pickStartDate,
               ),

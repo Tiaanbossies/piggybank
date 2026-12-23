@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/format/money.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/portfolios/asset_class_style.dart';
 import '../../features/portfolios/models/holding.dart';
@@ -61,8 +63,8 @@ class AllocationBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '${assetClassLabels[item.assetClass]} · ${_formatPercent(item.percent)}%',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: t.muted, fontSize: 12),
+                    '${assetClassLabels[item.assetClass]} · ${_formatPercent(item.percent)}',
+                    style: captionStyle(context, color: t.muted, weight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -75,5 +77,5 @@ class AllocationBar extends StatelessWidget {
 
 String _formatPercent(Decimal pct) {
   final n = pct.toDouble();
-  return n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+  return formatPercent(n, decimals: n == n.roundToDouble() ? 0 : 1);
 }

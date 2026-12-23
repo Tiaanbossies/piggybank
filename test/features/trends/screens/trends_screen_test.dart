@@ -90,6 +90,20 @@ void main() {
     stubDefaults();
   });
 
+  testWidgets('fits 360 dp at 200 % text', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester, const TrendsScreen(), overrides: overrides(), useAppTheme: true);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
+  });
+
   group('populated state', () {
     testWidgets('renders the net-worth hero, a budget card per month, and both spending sections',
         (tester) async {
@@ -99,7 +113,7 @@ void main() {
 
       final hero = tester.widget<HeroMetricCard>(find.byType(HeroMetricCard));
       expect(hero.value, 'R\u00A0125\u00A0000,00');
-      expect(hero.deltaText, contains('+25.0%'));
+      expect(hero.deltaText, contains('+25,0%'));
 
       // One ProgressCard per month of the trailing window.
       expect(find.byType(ProgressCard), findsNWidgets(trendWindowMonths));

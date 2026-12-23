@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/deferred_delete.dart';
@@ -32,7 +33,7 @@ const _assetTypeIcons = {
 class AssetsScreen extends ConsumerWidget {
   const AssetsScreen({super.key});
 
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,7 +92,7 @@ class _AssetRow extends StatelessWidget {
       title: asset.name,
       subtitle:
           '${assetTypeLabels[asset.assetType]}${asset.institutionName != null ? ' · ${asset.institutionName}' : ''}',
-      trailing: Text(formatZAR(asset.currentValue), style: moneyTextStyle(context, fontSize: 15)),
+      trailing: Text(formatZAR(asset.currentValue), style: moneyRowStyle(context)),
       onTap: () => showModalBottomSheet(
         context: context,
         isScrollControlled: true,

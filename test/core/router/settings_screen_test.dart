@@ -99,13 +99,12 @@ void main() {
       expect(find.text(_user.email), findsOneWidget);
     });
 
-    testWidgets('Log out is a danger outline pill, at the bottom', (tester) async {
+    testWidgets('Log out is a danger text button, at the bottom', (tester) async {
       await pumpSettings(tester);
       final button = find.byKey(const Key('settings-log-out'));
-      expect(tester.widget(button), isA<OutlinedButton>());
-      final style = tester.widget<OutlinedButton>(button).style!;
+      expect(tester.widget(button), isA<TextButton>());
+      final style = tester.widget<TextButton>(button).style!;
       expect(style.foregroundColor!.resolve({}), AppTokens.light.danger);
-      expect(style.side!.resolve({})!.color, AppTokens.light.danger);
       expect(tester.getTopLeft(button).dy, greaterThan(tester.getTopLeft(find.text('About')).dy));
     });
   });

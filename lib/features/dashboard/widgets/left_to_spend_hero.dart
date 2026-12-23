@@ -12,7 +12,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/hero_metric_card.dart';
-import '../../../shared/widgets/mascot_moment.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../budgets/providers/budgets_provider.dart';
 import '../../budgets/screens/budgets_screen.dart';
@@ -39,7 +38,7 @@ const nearTheLineShare = 0.8;
 ///   "Near the line", "Over").
 /// - DEC-025: if a refresh fails, the last figure stays on screen with a plain
 ///   status line and one retry button, in a reserved slot, so nothing moves.
-/// - DEC-018: Penny's quiet-day line is silent to screen readers by default.
+/// - DEC-030: a quiet day adds nothing under the figure.
 ///
 /// Red is used only in the over-budget state, its reserved meaning. The copy
 /// states the number and never judges it.
@@ -88,9 +87,6 @@ class _LeftToSpendHeroState extends ConsumerState<LeftToSpendHero> {
           children: [
             _Hero(value: shown, month: month, subline: _subline(today, period)),
             _StatusSlot(failed: _lastFailed, refreshing: state.isLoading),
-            // Never alongside over budget (spec §3.3).
-            if (shown is! OverBudget && ref.watch(todaySpendProvider).valueOrNull == Decimal.zero)
-              const _QuietDay(),
           ],
         ),
       );
@@ -214,23 +210,25 @@ class _OverBudgetCard extends StatelessWidget {
             const SizedBox(height: AppSpace.s4),
             // DEC-016's tier word, in the same fixed slot the other tiers use.
             SizedBox(
-              height: 20,
+              height: MediaQuery.textScalerOf(context).scale(20),
               child: Semantics(
                 liveRegion: true,
                 child: Text('Over', style: text.labelMedium?.copyWith(color: t.onDangerContainer)),
               ),
             ),
             const SizedBox(height: AppSpace.s8),
-            Text(
-              figure,
-              style: text.displaySmall?.copyWith(
-                color: t.onDangerContainer,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            HeroFigure(
+              child: Text(
+                figure,
+                style: text.displaySmall?.copyWith(
+                  color: t.onDangerContainer,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
             const SizedBox(height: AppSpace.s8),
             SizedBox(
-              height: 20,
+              height: MediaQuery.textScalerOf(context).scale(20),
               child: Text(
                 subline,
                 maxLines: 1,
@@ -264,9 +262,10 @@ class _StatusSlot extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final t = context.tokens;
-    if (!failed) return const SizedBox(height: slotHeight);
+    final slot = MediaQuery.textScalerOf(context).scale(slotHeight);
+    if (!failed) return SizedBox(height: slot);
     return SizedBox(
-      height: slotHeight,
+      height: slot,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -284,8 +283,8 @@ class _StatusSlot extends ConsumerWidget {
             ),
           ),
           Positioned(
-            top: -(targetHeight - slotHeight) / 2,
-            bottom: -(targetHeight - slotHeight) / 2,
+            top: -(targetHeight - slot).clamp(0, targetHeight) / 2,
+            bottom: -(targetHeight - slot).clamp(0, targetHeight) / 2,
             right: 0,
             child: TextButton(
               key: const Key('hero-retry'),
@@ -296,30 +295,6 @@ class _StatusSlot extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// "Quiet day so far" under Spent today, with Penny asleep (spec §3.3).
-/// Static: it's a resting state, and nothing on a resting screen loops.
-/// Excluded from semantics: Penny's foot line stays silent by default (DEC-018).
-class _QuietDay extends StatelessWidget {
-  const _QuietDay();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Padding(
-        key: const Key('hero-quiet-day'),
-        padding: const EdgeInsets.only(top: AppSpace.s8),
-        child: Row(
-          children: [
-            const MascotMoment(asset: MascotMoment.sleeping, size: 28),
-            const SizedBox(width: AppSpace.s8),
-            Text('Quiet day so far', style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
       ),
     );
   }

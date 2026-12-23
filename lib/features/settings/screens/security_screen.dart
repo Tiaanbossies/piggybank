@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/biometric_preference.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_controls.dart';
 import '../../../shared/widgets/group_card.dart';
 import '../data/account_api.dart';
@@ -179,7 +179,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               child: Text(
                 'Your biometric data is encrypted and stored locally on your device. We never send it to our servers.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).extension<AppSemanticColors>()?.textMuted,
+                  color: context.tokens.muted,
                 ),
               ),
             ),

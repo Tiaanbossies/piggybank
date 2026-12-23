@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -235,7 +236,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
         _ocrDescriptionController.clear();
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Transaction saved!')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved to your transactions.')));
       }
     } on ApiError catch (e) {
       setState(() => _ocrError = e.message);
@@ -249,7 +250,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
     final templatesAsync = ref.watch(bankTemplatesProvider);
     final accountsAsync = ref.watch(accountsProvider);
     final historyAsync = ref.watch(importHistoryProvider);
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Imports')),
@@ -317,7 +318,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
             ),
             if (_ocrError != null) ...[
               const SizedBox(height: 8),
-              Text(_ocrError!, style: TextStyle(color: semantic?.danger)),
+              Text(_ocrError!, style: TextStyle(color: tokens.danger)),
             ],
             if (_ocrResult != null) ...[
               const SizedBox(height: 16),
@@ -351,7 +352,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          '${_ocrDate.year}-${_ocrDate.month.toString().padLeft(2, '0')}-${_ocrDate.day.toString().padLeft(2, '0')}',
+                          fullDate(_ocrDate),
                         ),
                         trailing: const Icon(Icons.calendar_today_outlined),
                         onTap: () async {
@@ -447,7 +448,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Preview',
-                  style: captionStyle(context, color: semantic?.textMuted, weight: FontWeight.w600),
+                  style: captionStyle(context, color: tokens.muted, weight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Card(
@@ -495,7 +496,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
               ),
               if (_uploadError != null) ...[
                 const SizedBox(height: 8),
-                Text(_uploadError!, style: TextStyle(color: semantic?.danger)),
+                Text(_uploadError!, style: TextStyle(color: tokens.danger)),
               ],
             ] else ...[
               if (_result != null) _ResultCard(job: _result!),
@@ -563,7 +564,7 @@ class _CsvStepIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
+    final tokens = context.tokens;
     final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: [
@@ -573,7 +574,7 @@ class _CsvStepIndicator extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
-                color: i <= step ? colorScheme.primary : semantic?.accentChipBg,
+                color: i <= step ? colorScheme.primary : tokens.primaryContainer,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -582,7 +583,7 @@ class _CsvStepIndicator extends StatelessWidget {
                 style: captionStyle(
                   context,
                   weight: FontWeight.w700,
-                  color: i <= step ? colorScheme.onPrimary : semantic?.textMuted,
+                  color: i <= step ? colorScheme.onPrimary : tokens.muted,
                 ),
               ),
             ),
@@ -651,7 +652,7 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
               const SizedBox(height: 8),
               Text(
                 'Bank balance (last row)',
-                style: captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted),
+                style: captionStyle(context, color: context.tokens.muted),
               ),
               Text(formatZAR(job.importedBalance), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
             ],
@@ -666,7 +667,7 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
 /// (see `backend/app/imports/router.py`). Falls back to the raw string if it
 /// doesn't decode as expected, rather than crashing the result screen.
 List<Widget> _buildRowErrors(BuildContext context, String errorMessage) {
-  final mutedStyle = captionStyle(context, color: Theme.of(context).extension<AppSemanticColors>()?.textMuted);
+  final mutedStyle = captionStyle(context, color: context.tokens.muted);
   List<String> lines;
   try {
     final decoded = jsonDecode(errorMessage) as List<dynamic>;

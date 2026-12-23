@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:piggybank/core/api/api_error.dart';
 import 'package:piggybank/core/format/money.dart';
+import 'package:piggybank/core/format/pay_period.dart';
 import 'package:piggybank/core/theme/app_theme.dart';
 import 'package:piggybank/core/theme/app_tokens.dart';
 import 'package:piggybank/core/theme/shared_preferences_provider.dart';
@@ -23,6 +24,7 @@ import 'package:piggybank/features/assets/providers/assets_provider.dart';
 import 'package:piggybank/features/budgets/data/budgets_api.dart';
 import 'package:piggybank/features/budgets/models/budget.dart';
 import 'package:piggybank/features/budgets/providers/budgets_provider.dart';
+import 'package:piggybank/features/budgets/screens/envelope_screen.dart';
 import 'package:piggybank/features/dashboard/providers/home_haptics_provider.dart';
 import 'package:piggybank/features/dashboard/screens/dashboard_screen.dart';
 import 'package:piggybank/features/dashboard/widgets/left_to_spend_hero.dart';
@@ -330,7 +332,6 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('hero-quiet-day')), findsOneWidget);
       final labels = <String>[];
       void collect(SemanticsNode node) {
         if (node.label.isNotEmpty) labels.add(node.label);
@@ -344,7 +345,7 @@ void main() {
       final firstAmount = labels.firstWhere((label) => RegExp(r'R[\s\u00A0]\d').hasMatch(label));
       expect(firstAmount, startsWith('Left to spend · '));
       expect(firstAmount, contains(formatZAR(500)));
-      expect(labels.where((label) => label.contains('Quiet day')), isEmpty);
+      expect(labels.where((label) => label.contains('a day keeps you')), isEmpty);
       semantics.dispose();
     });
 
@@ -490,25 +491,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(HeroMetricCard), findsNothing);
-      // No mascot on bad news, not even the quiet-day one (spec §3.3).
+      // No mascot on bad news.
       expect(find.byType(MascotMoment), findsNothing);
     });
 
-    testWidgets('nothing spent today shows a quiet day', (tester) async {
-      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
+    testWidgets('DEC-030: a quiet day shows nothing, even near the line', (tester) async {
+      _useTallView(tester);
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 100)]);
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
-      expect(find.text('Quiet day so far'), findsOneWidget);
-    });
-
-    testWidgets('a spend today hides the quiet day', (tester) async {
-      stubDefaults(
-        budgets: [_budget(id: 'b1', category: 'Groceries')],
-        todayExpenses: [_transaction(id: 'd1', category: 'Coffee', amount: 38.5)],
-      );
-      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
-      await tester.pumpAndSettle();
-      expect(find.text('Quiet day so far'), findsNothing);
+      expect(find.byKey(const Key('home-penny-line')), findsNothing);
+      expect(find.byType(PennyImage), findsNothing);
     });
 
     testWidgets("with no budgets, shows the month's spending and invites one", (tester) async {
@@ -739,7 +732,7 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      expect(find.text('Coffee · Today'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
     });
   });
 
@@ -826,7 +819,7 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final t in items) {
-        expect(find.textContaining(t.category), findsOneWidget);
+        expect(find.text(t.merchantName!), findsOneWidget);
       }
       verify(() => mockTransactionsApi.list(limit: 5)).called(1);
     });
@@ -953,12 +946,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // The list builds rows lazily, so scroll until the last one exists.
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('home-recent-t4')),
-        300,
-        scrollable: find.descendant(of: find.byKey(const Key('home-list')), matching: find.byType(Scrollable)),
-      );
-      await tester.pumpAndSettle();
+      // To the very end. A second jump settles the lazy list's estimate.
+      final position = tester
+          .state<ScrollableState>(
+              find.descendant(of: find.byKey(const Key('home-list')), matching: find.byType(Scrollable)).first)
+          .position;
+      for (var i = 0; i < 2; i++) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
       final last = tester.getRect(find.byKey(const ValueKey('home-recent-t4')));
       final logBar = tester.getRect(find.byKey(const Key('home-log-button')));
       expect(last.bottom, lessThanOrEqualTo(logBar.top));
@@ -1057,7 +1053,7 @@ void main() {
 
       expect(find.text('R 1 000,00'), findsOneWidget);
       expect(find.text('Holiday'), findsOneWidget);
-      expect(find.textContaining('Coffee'), findsOneWidget);
+      expect(find.text('Merchant-t1'), findsOneWidget);
 
       // After the refresh, the budgets behind the hero fail; everything else
       // gets fresh data, which proves it was really re-fetched.
@@ -1077,7 +1073,7 @@ void main() {
 
       expect(find.text('R 2 000,00'), findsOneWidget);
       expect(find.text('New car'), findsOneWidget);
-      expect(find.textContaining('Rent'), findsOneWidget);
+      expect(find.text('Merchant-t2'), findsOneWidget);
       // DEC-025: a failed refresh keeps the last figure and says so in the status slot.
       expect(find.text("Couldn't load this month's budgets"), findsNothing);
       expect(find.byKey(const Key('hero-status')), findsOneWidget);
@@ -1203,7 +1199,7 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: firstRunOverrides(), useAppTheme: true);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Import a statement'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Import a statement'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ImportsScreen), findsOneWidget);
@@ -1273,15 +1269,138 @@ void main() {
       expect(find.text('−${formatZAR(180)} over'), findsOneWidget);
     });
 
-    testWidgets('tapping an envelope opens Plan on Budgets', (tester) async {
+    testWidgets('DEC-021: envelope tiles are outlined only under high contrast', (tester) async {
+      _useTallView(tester);
       stubDefaults(budgets: [_budget(id: 'b1', category: 'Groceries')]);
-      await pumpRouted(tester);
+      BorderStyle outline() => (tester
+                  .widget<Material>(find.ancestor(of: find.text('Groceries'), matching: find.byType(Material)).first)
+                  .shape! as RoundedRectangleBorder)
+              .side
+              .style;
+
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+      expect(outline(), BorderStyle.none);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(highContrast: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pumpAndSettle();
+      expect(outline(), BorderStyle.solid);
+    });
+
+    testWidgets('DEC-008: tapping an envelope opens its detail, and back returns Home', (tester) async {
+      stubDefaults(
+        budgets: [_budget(id: 'b1', category: 'Groceries')],
+        recentTransactions: [_transaction(id: 't1', category: 'Groceries')],
+      );
+      when(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Groceries',
+            dateFrom: any(named: 'dateFrom'),
+            dateTo: any(named: 'dateTo'),
+            limit: 200,
+          )).thenAnswer((_) async => TransactionsPage(total: 1, items: [_transaction(id: 'e1', category: 'Groceries')]));
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EnvelopeScreen), findsOneWidget);
+      expect(find.text('Merchant-e1'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EnvelopeScreen), findsNothing);
+    });
+
+    testWidgets('the envelope lists only what its budget counts', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Car')]);
+      // The server's filter matches substrings and keeps transfer legs.
+      when(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: any(named: 'dateFrom'),
+            dateTo: any(named: 'dateTo'),
+            limit: 200,
+          )).thenAnswer((_) async => TransactionsPage(total: 3, items: [
+            _transaction(id: 'own', category: 'Car'),
+            _transaction(id: 'other', category: 'Healthcare'),
+            Transaction.fromJson({
+              'id': 'move',
+              'transaction_type': 'expense',
+              'category': 'Car',
+              'amount': '3000',
+              'transaction_date': '2026-10-01',
+              'merchant_name': 'Merchant-move',
+              'transfer_pair_id': 'pair-1',
+            }),
+          ]));
+      await pumpApp(tester, const EnvelopeScreen(budgetId: 'b1'), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Merchant-own'), findsOneWidget);
+      expect(find.text('Merchant-other'), findsNothing);
+      expect(find.text('Merchant-move'), findsNothing);
+    });
+
+    testWidgets('the envelope asks for the same pay period its budget counts', (tester) async {
+      stubDefaults(budgets: [_budget(id: 'b1', category: 'Car')]);
+      when(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: any(named: 'dateFrom'),
+            dateTo: any(named: 'dateTo'),
+            limit: 200,
+          )).thenAnswer((_) async => const TransactionsPage(total: 0, items: []));
+      await pumpApp(tester, const EnvelopeScreen(budgetId: 'b1'), overrides: [
+        ...overrides(),
+        payPeriodForLabelProvider.overrideWith(
+            (ref, label) => PayPeriod(label: label, start: DateTime(2000, 1, 25), end: DateTime(2000, 2, 24))),
+      ], useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final windows = verify(() => mockTransactionsApi.list(
+            transactionType: TransactionType.expense,
+            category: 'Car',
+            dateFrom: captureAny(named: 'dateFrom'),
+            dateTo: captureAny(named: 'dateTo'),
+            limit: 200,
+          )).captured;
+      expect(windows.toSet(), {DateTime(2000, 1, 25), DateTime(2000, 2, 24)});
+    });
+
+    testWidgets('DEC-005: four envelopes, then See all opens Plan on Budgets', (tester) async {
+      stubDefaults(budgets: [for (var i = 0; i < 6; i++) _budget(id: 'b$i', category: 'Env$i')]);
+      await pumpRouted(tester);
+      expect(find.text('Env3'), findsOneWidget);
+      expect(find.text('Env4'), findsNothing);
+
+      final seeAll = find.byKey(const Key('home-envelopes-see-all'));
+      await tester.ensureVisible(seeAll);
+      await tester.pumpAndSettle();
+      await tester.tap(seeAll);
       await tester.pumpAndSettle();
 
       expect(find.text('Plan route'), findsOneWidget);
       final container = ProviderScope.containerOf(tester.element(find.text('Plan route')));
       expect(container.read(planSegmentProvider), PlanSegment.budgets);
+    });
+
+    testWidgets('DEC-030: near the line with a spend today, one foot line, silent to readers', (tester) async {
+      _useTallView(tester);
+      final semantics = tester.ensureSemantics();
+      stubDefaults(
+        budgets: [_budget(id: 'b1', category: 'Groceries', remaining: 100)],
+        todayExpenses: [_transaction(id: 'd1', category: 'Coffee', amount: 38.5)],
+      );
+      await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
+      await tester.pumpAndSettle();
+
+      final line = find.byKey(const Key('home-penny-line'));
+      expect(line, findsOneWidget);
+      expect(tester.widget<Text>(line).data!.split(RegExp(r'\s+')).length, lessThanOrEqualTo(18));
+      expect(find.bySemanticsLabel(RegExp('a day keeps you')), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('the log control is pinned 48 dp tall, at least 8 dp below the list (DEC-022)', (tester) async {
@@ -1401,8 +1520,8 @@ void main() {
       await pumpApp(tester, const DashboardScreen(), overrides: overrides(), useAppTheme: true);
       await tester.pumpAndSettle();
       expect(find.text('Rent: target met this month'), findsOneWidget);
-      final card = find.ancestor(of: find.text('Rent: target met this month'), matching: find.byType(AppCard));
-      expect(find.descendant(of: card, matching: find.byType(MascotMoment)), findsOneWidget);
+      expect(find.byType(MascotMoment), findsNothing);
+      expect(find.byIcon(Icons.savings_outlined), findsOneWidget);
     });
 
     testWidgets('See all switches to the Transactions tab', (tester) async {

@@ -39,7 +39,7 @@ String? netWorthTrendText(WidgetRef ref) {
 
   final change = (latest.netWorth - comparison.netWorth).toDouble();
   final pct = change / comparison.netWorth.abs().toDouble() * 100;
-  return '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}% this month';
+  return '${formatPercent(pct, signed: true)} this month';
 }
 
 /// Net worth and the screens that make it up (UX rework spec §2.1). A hub,
