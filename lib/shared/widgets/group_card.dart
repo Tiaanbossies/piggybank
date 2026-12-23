@@ -96,7 +96,8 @@ class _GroupRowState extends State<GroupRow> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.cardPad, vertical: AppSpace.s12),
               // At large text a wide trailing (a figure, a button) drops under the
-              // title, so neither is cut; icons and switches stay beside it.
+              // title, still on the right edge (DEC-019), and shrinks only if it
+              // is wider than the row; icons and switches stay beside it.
               child: Row(
                 children: [
                   if (widget.leadingIcon != null) ...[
@@ -126,7 +127,10 @@ class _GroupRowState extends State<GroupRow> {
                         ],
                         if (stacked) ...[
                           const SizedBox(height: AppSpace.s4),
-                          widget.trailing!,
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FittedBox(fit: BoxFit.scaleDown, child: widget.trailing),
+                          ),
                         ],
                       ],
                     ),
