@@ -117,14 +117,11 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpace.sectionGap),
-            // Destructive, so danger outline only (spec §3 Buttons), and
+            // A text button, in danger because it ends the session, and
             // behind a confirm (N8).
-            OutlinedButton.icon(
+            TextButton.icon(
               key: const Key('settings-log-out'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: t.danger,
-                side: BorderSide(color: t.danger),
-              ),
+              style: TextButton.styleFrom(foregroundColor: t.danger),
               icon: const Icon(Icons.logout),
               label: const Text('Log out'),
               onPressed: () => confirmLogOut(context, ref),

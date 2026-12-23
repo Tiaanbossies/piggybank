@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/calc/chart_utils.dart';
 import '../../../core/calc/risk_metrics.dart' as risk;
+import '../../../core/format/dates.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -647,7 +648,7 @@ class _FactsheetTab extends StatelessWidget {
                     ),
                     _FactRow(
                       'Inception',
-                      lookup.inceptionDate != null ? lookup.inceptionDate!.toIso8601String().substring(0, 10) : '—',
+                      lookup.inceptionDate != null ? fullDate(lookup.inceptionDate!) : '—',
                     ),
                   ] else
                     const Text('No factsheet data available'),

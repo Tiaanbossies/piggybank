@@ -235,7 +235,7 @@ class _ImportsScreenState extends ConsumerState<ImportsScreen> {
         _ocrDescriptionController.clear();
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Transaction saved!')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved to your transactions.')));
       }
     } on ApiError catch (e) {
       setState(() => _ocrError = e.message);

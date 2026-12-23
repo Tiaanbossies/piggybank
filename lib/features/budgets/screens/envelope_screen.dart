@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/api_error.dart';
+import '../../../core/format/money.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/group_card.dart';
+import '../../../shared/widgets/progress_card.dart';
+import '../../../shared/widgets/state_views.dart';
+import '../../summaries/providers/summaries_provider.dart';
+import '../../transactions/models/transaction.dart';
+import '../../transactions/providers/transactions_provider.dart';
+import '../../transactions/widgets/plain_transaction_row.dart';
+import '../models/budget.dart';
+import '../providers/budgets_provider.dart';
+
+/// This pay period's expenses in one top-level budget and its sub-budgets,
+/// newest first. The "Total" budget (no category) takes every expense.
+// shortcut: one page of 200 per category, page it if a month ever holds more.
+final envelopeTransactionsProvider =
+    FutureProvider.autoDispose.family<List<Transaction>, String>((ref, budgetId) async {
+  // The edit sheet invalidates this on every save, so the list follows.
+  ref.watch(recentTransactionsProvider);
+  final api = ref.watch(transactionsApiProvider);
+  final period = ref.watch(currentPayPeriodProvider);
+  final budgets = await ref.watch(currentMonthBudgetProgressProvider.future);
+  final budget = budgets.where((b) => b.id == budgetId).firstOrNull;
+  if (budget == null) return const [];
+  final categories = budget.category == null
+      ? <String?>[null]
+      : <String?>{budget.category, ...budget.children.map((c) => c.category).nonNulls}.toList();
+  final pages = await Future.wait([
+    for (final category in categories)
+      api.list(
+        transactionType: TransactionType.expense,
+        category: category,
+        dateFrom: period.start,
+        dateTo: period.end,
+        limit: 200,
+      ),
+  ]);
+  return [for (final page in pages) ...page.items]
+    ..sort((a, b) => b.transactionDate.compareTo(a.transactionDate));
+});
+
+/// One envelope (DEC-008): its progress, then what was spent from it.
+class EnvelopeScreen extends ConsumerWidget {
+  const EnvelopeScreen({required this.budgetId, super.key});
+
+  final String budgetId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final BudgetProgress? budget = ref
+        .watch(currentMonthBudgetProgressProvider)
+        .valueOrNull
+        ?.where((b) => b.id == budgetId)
+        .firstOrNull;
+    final spent = ref.watch(envelopeTransactionsProvider(budgetId));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(budget == null ? 'Envelope' : budget.category ?? 'Total')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.s24),
+          children: [
+            if (budget != null)
+              ProgressCard(
+                title: budget.category ?? 'Total budget',
+                pct: budget.pctUsed / 100,
+                overBudget: budget.overBudget,
+                footnote: budget.overBudget
+                    ? 'Over by ${formatZAR(budget.remaining.abs())}'
+                    : '${formatZAR(budget.spent)} / ${formatZAR(budget.budgetAmount)}',
+              ),
+            spent.when(
+              loading: () => const SkeletonRows(count: 4),
+              error: (err, _) => InlineError(
+                message: err is ApiError ? err.message : 'Failed to load transactions',
+                onRetry: () => ref
+                  ..invalidate(currentMonthBudgetProgressProvider)
+                  ..invalidate(envelopeTransactionsProvider(budgetId)),
+              ),
+              data: (items) => items.isEmpty
+                  ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Nothing logged here yet.')
+                  : GroupCard(
+                      children: [for (final tx in items) PlainTransactionRow(tx, key: ValueKey(tx.id))],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

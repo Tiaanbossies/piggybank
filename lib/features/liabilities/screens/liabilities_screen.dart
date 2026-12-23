@@ -48,7 +48,7 @@ const _liabilityTypeIcons = {
 class LiabilitiesScreen extends ConsumerWidget {
   const LiabilitiesScreen({super.key});
 
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

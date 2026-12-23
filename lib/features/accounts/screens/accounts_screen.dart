@@ -32,7 +32,7 @@ class AccountsScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountsScreenState extends ConsumerState<AccountsScreen> {
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   bool _inactiveExpanded = false;
 

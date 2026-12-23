@@ -40,7 +40,7 @@ class PortfolioDetailScreen extends ConsumerWidget {
   const PortfolioDetailScreen({required this.portfolio, super.key});
   final Portfolio portfolio;
 
-  static const double _kFabClearance = 88;
+  static const double _kFabClearance = AppSpace.fabInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
