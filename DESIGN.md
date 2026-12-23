@@ -249,8 +249,9 @@ OS reduced-motion setting**. Reusable pieces live in `lib/shared/motion/`.
   Discard (neutral grey, not red), with a light haptic.
 - **Deletes:** single-row deletes hide the row behind a 4 s Undo snackbar instead of a
   confirm dialog. Holdings, portfolios, liability payments and log out keep their
-  confirms. TARGET for assets and liabilities: today they delete at once, with no confirm
-  and no Undo (`assets_screen.dart`, `liabilities_screen.dart`).
+  confirms. Assets and liabilities follow the same rule, and their value leaves the net
+  worth figures while Undo is showing (`assets_screen.dart`, `liabilities_screen.dart`;
+  merged in #131 after 1.0.20, so live from the next release).
 - **Mascot moments.** As of 2026-10, these use the **transparent cutouts** in `assets/penny/` and have no circle clip.
   - **Celebrating:** when the review queue is cleared, or a goal is first seen complete.
   - **Thinking:** a 2 px bob while Penny replies, and on the forgot and reset password screens.
