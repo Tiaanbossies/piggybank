@@ -9,6 +9,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/chatbot/screens/chatbot_screen.dart';
+import '../../features/chatbot/widgets/ai_paused_gate.dart';
 import '../../features/consent/screens/consent_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/dashboard/widgets/home_visit_scope.dart';
@@ -74,7 +75,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [GoRoute(path: '/plan', builder: (context, state) => const PlanScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/invest', builder: (context, state) => const InvestScreen())]),
           // Penny keeps the /assistant path so askPenny's go('/assistant') holds.
-          StatefulShellBranch(routes: [GoRoute(path: '/assistant', builder: (context, state) => const ChatbotScreen())]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/assistant',
+                builder: (context, state) => const AiPausedGate(child: ChatbotScreen()),
+              ),
+            ],
+          ),
         ],
       ),
     ],
