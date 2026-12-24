@@ -32,7 +32,6 @@ class _PiggybankAppState extends ConsumerState<PiggybankApp> with WidgetsBinding
     // foreground timer — see NotificationCaptureService's doc comment for
     // why this isn't a true background WorkManager task.
     _flushDetectionQueue();
-    _syncDetectionAllowlist();
     _detectionFlushTimer = Timer.periodic(const Duration(minutes: 15), (_) => _flushDetectionQueue());
   }
 
@@ -70,6 +69,11 @@ class _PiggybankAppState extends ConsumerState<PiggybankApp> with WidgetsBinding
   }
 
   void _syncDetectionAllowlist() {
+    // Only once signed in: on launch the session is still being restored, and
+    // a request without an access token would trigger a second token refresh.
+    // The auth listener in [build] syncs as soon as the session is ready.
+    final auth = ref.read(authControllerProvider);
+    if (!auth.isAuthenticated || auth.consentsRequired) return;
     // A reinstall wipes the native allowlist; without this it only came
     // back when the Detection settings screen was opened.
     unawaited(ref.read(detectionSetupServiceProvider).syncAllowlist());

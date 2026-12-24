@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:mocktail/mocktail.dart';
@@ -230,6 +232,62 @@ void main() {
 
         expect(controller.state.isAuthenticated, false);
         verifyNever(() => mockSecureStorage.clearRefreshToken());
+      });
+
+      test('a refresh during restoreSession shares its request, so the token is never sent twice', () async {
+        // Rotation is single use: the server revokes the whole session when it
+        // sees the same refresh token again.
+        final reply = Completer<TokenPair?>();
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => 'stored_token');
+        when(() => mockSecureStorage.writeRefreshToken(any())).thenAnswer((_) async {});
+        when(() => mockAuthApi.refresh('stored_token')).thenAnswer((_) => reply.future);
+        when(() => mockAuthApi.me('new_access')).thenAnswer((_) async => FakeUser());
+
+        final controller = AuthController(
+          authApi: mockAuthApi,
+          secureStorage: mockSecureStorage,
+          localAuth: mockLocalAuth,
+          onboardingStore: mockOnboardingStore,
+        );
+        await pumpEventQueue();
+        final early = controller.refreshAccessToken();
+        await pumpEventQueue();
+        reply.complete(const TokenPair(accessToken: 'new_access', refreshToken: 'new_refresh'));
+
+        expect(await early, true);
+        await pumpEventQueue();
+        verify(() => mockAuthApi.refresh('stored_token')).called(1);
+        verify(() => mockSecureStorage.writeRefreshToken('new_refresh')).called(1);
+        expect(controller.state.isAuthenticated, true);
+        expect(controller.state.accessToken, 'new_access');
+      });
+
+      test('a finished refresh is not reused by the next one', () async {
+        var stored = 'token_1';
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => stored);
+        when(() => mockSecureStorage.writeRefreshToken(any()))
+            .thenAnswer((i) async => stored = i.positionalArguments.single as String);
+        when(() => mockAuthApi.refresh('token_1'))
+            .thenAnswer((_) async => const TokenPair(accessToken: 'access_2', refreshToken: 'token_2'));
+        when(() => mockAuthApi.refresh('token_2'))
+            .thenAnswer((_) async => const TokenPair(accessToken: 'access_3', refreshToken: 'token_3'));
+
+        expect(await authController.refreshAccessToken(), true);
+        expect(await authController.refreshAccessToken(), true);
+        expect(stored, 'token_3');
+        expect(authController.state.accessToken, 'access_3');
+      });
+
+      test('a failed refresh does not block the next one', () async {
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => 'token_1');
+        when(() => mockSecureStorage.writeRefreshToken(any())).thenAnswer((_) async {});
+        when(() => mockAuthApi.refresh('token_1'))
+            .thenAnswer((_) async => throw const ApiError(statusCode: 0, message: 'Network error'));
+        await expectLater(authController.refreshAccessToken(), throwsA(isA<ApiError>()));
+
+        when(() => mockAuthApi.refresh('token_1'))
+            .thenAnswer((_) async => const TokenPair(accessToken: 'access_2', refreshToken: 'token_2'));
+        expect(await authController.refreshAccessToken(), true);
       });
 
       test('restoreSession with no refresh token remains unauthenticated', () async {
