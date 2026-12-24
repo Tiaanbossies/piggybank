@@ -558,9 +558,74 @@ void main() {
       test('a password login retires a kept session', () async {
         when(() => mockSecureStorage.readBiometricRefreshToken()).thenAnswer((_) async => 'kept');
         when(() => mockAuthApi.logout('kept')).thenAnswer((_) async {});
+        when(() => mockAuthApi.refresh('refresh')).thenAnswer((_) async => tokenPair);
         await signIn();
         verify(() => mockAuthApi.logout('kept')).called(1);
         verify(() => mockSecureStorage.clearBiometricRefreshToken()).called(1);
+      });
+
+      test('the right password works first time after a normal log out', () async {
+        // Like the backend: revoking any session rejects every access token
+        // issued before it, while refresh tokens keep working.
+        var tokenVersion = 0;
+        String? stored;
+        String? kept;
+        when(() => mockSecureStorage.readRefreshToken()).thenAnswer((_) async => stored);
+        when(() => mockSecureStorage.writeRefreshToken(any()))
+            .thenAnswer((i) async => stored = i.positionalArguments.single as String);
+        when(() => mockSecureStorage.clearRefreshToken()).thenAnswer((_) async => stored = null);
+        when(() => mockSecureStorage.readBiometricRefreshToken()).thenAnswer((_) async => kept);
+        when(() => mockSecureStorage.writeBiometricRefreshToken(any()))
+            .thenAnswer((i) async => kept = i.positionalArguments.single as String);
+        when(() => mockSecureStorage.clearBiometricRefreshToken()).thenAnswer((_) async => kept = null);
+        when(() => mockLocalAuth.canCheckBiometrics).thenAnswer((_) async => true);
+
+        var logins = 0;
+        when(() => mockAuthApi.login(email: any(named: 'email'), password: any(named: 'password')))
+            .thenAnswer((_) async {
+          logins++;
+          return TokenPair(accessToken: 'v$tokenVersion', refreshToken: 'login$logins');
+        });
+        when(() => mockAuthApi.logout(any())).thenAnswer((_) async => tokenVersion++);
+        when(() => mockAuthApi.refresh(any())).thenAnswer((i) async =>
+            TokenPair(accessToken: 'v$tokenVersion', refreshToken: '${i.positionalArguments.single}-rotated'));
+        when(() => mockAuthApi.me(any())).thenAnswer((i) async {
+          if (i.positionalArguments.single != 'v$tokenVersion') {
+            throw const ApiError(statusCode: 401, message: 'not authenticated');
+          }
+          return FakeUser();
+        });
+
+        await authController.login(email: 'a@b.co', password: 'pw');
+        await authController.logout(keepBiometricLogin: true);
+        expect(kept, 'login1');
+
+        await authController.login(email: 'a@b.co', password: 'pw');
+
+        expect(authController.state.isAuthenticated, true);
+        expect(authController.state.accessToken, 'v1');
+        expect(stored, 'login2-rotated');
+        expect(kept, isNull);
+        verify(() => mockAuthApi.logout('login1')).called(1);
+      });
+
+      test('a wrong password leaves the kept fingerprint session alone', () async {
+        when(() => mockSecureStorage.readBiometricRefreshToken()).thenAnswer((_) async => 'kept');
+        when(() => mockAuthApi.login(email: any(named: 'email'), password: any(named: 'password')))
+            .thenThrow(const ApiError(statusCode: 401, message: 'invalid credentials'));
+
+        await expectLater(
+          authController.login(email: 'a@b.co', password: 'wrong'),
+          throwsA(isA<ApiError>()),
+        );
+
+        verifyNever(() => mockAuthApi.logout(any()));
+        verifyNever(() => mockSecureStorage.clearBiometricRefreshToken());
+      });
+
+      test('a login with no kept session makes no extra refresh', () async {
+        await signIn();
+        verifyNever(() => mockAuthApi.refresh(any()));
       });
     });
 

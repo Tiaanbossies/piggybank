@@ -93,9 +93,13 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> login({required String email, required String password}) async {
-    final pair = await _authApi.login(email: email, password: password);
-    // A password login starts a new session: any kept one is retired.
-    await forgetBiometricLogin();
+    var pair = await _authApi.login(email: email, password: password);
+    // A password login starts a new session: any kept one is retired. Revoking
+    // it makes the server reject every access token issued so far, including the
+    // one just received, so swap the new refresh token for a working pair.
+    if (await forgetBiometricLogin()) {
+      pair = await _authApi.refresh(pair.refreshToken) ?? pair;
+    }
     await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
@@ -231,10 +235,11 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   /// Revokes and drops a kept biometric session: on a password login, when
-  /// biometrics are switched off, and on a full log out.
-  Future<void> forgetBiometricLogin() async {
+  /// biometrics are switched off, and on a full log out. Returns whether there
+  /// was one; if so, access tokens issued before this call may stop working.
+  Future<bool> forgetBiometricLogin() async {
     final kept = await _secureStorage.readBiometricRefreshToken();
-    if (kept == null) return;
+    if (kept == null) return false;
     await _secureStorage.clearBiometricRefreshToken();
     try {
       await _authApi.logout(kept);
@@ -242,6 +247,7 @@ class AuthController extends StateNotifier<AuthState> {
       // Best effort: it expires on its own.
     }
     if (!state.isAuthenticated && state.biometricLoginAvailable) state = AuthState.unauthenticated();
+    return true;
   }
 
   /// Whether at least one biometric (fingerprint or face) is enrolled. Sensor
