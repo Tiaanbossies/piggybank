@@ -52,6 +52,21 @@ class AuthController extends StateNotifier<AuthState> {
     unawaited(bind(userId).catchError((_) {}));
   }
 
+  Future<TokenPair?>? _rotationInFlight;
+
+  /// Swaps [refreshToken] for a new pair and stores the new token. Callers that
+  /// overlap share one request: each token works once, and the server revokes
+  /// the whole session if it sees the same one twice.
+  Future<TokenPair?> _rotateRefreshToken(String refreshToken) {
+    Future<TokenPair?> rotate() async {
+      final pair = await _authApi.refresh(refreshToken);
+      if (pair != null) await _secureStorage.writeRefreshToken(pair.refreshToken);
+      return pair;
+    }
+
+    return _rotationInFlight ??= rotate().whenComplete(() => _rotationInFlight = null);
+  }
+
   /// Called once at app startup: if a refresh token is already stored,
   /// silently re-authenticate and require an app-lock unlock before the UI
   /// unblurs. Otherwise the user lands on the login screen.
@@ -66,7 +81,7 @@ class AuthController extends StateNotifier<AuthState> {
     }
     final TokenPair? pair;
     try {
-      pair = await _authApi.refresh(refreshToken);
+      pair = await _rotateRefreshToken(refreshToken);
     } on ApiError {
       // No signal: keep the stored token so the next open restores the session.
       state = AuthState.unauthenticated();
@@ -78,7 +93,6 @@ class AuthController extends StateNotifier<AuthState> {
       state = AuthState.unauthenticated();
       return;
     }
-    await _secureStorage.writeRefreshToken(pair.refreshToken);
     final user = await _authApi.me(pair.accessToken);
     final consentsRequired = await _checkConsentsRequired(pair.accessToken);
     _bindOwner(user.id);
@@ -289,12 +303,11 @@ class AuthController extends StateNotifier<AuthState> {
   Future<bool> refreshAccessToken() async {
     final refreshToken = await _secureStorage.readRefreshToken();
     if (refreshToken == null) return false;
-    final pair = await _authApi.refresh(refreshToken);
+    final pair = await _rotateRefreshToken(refreshToken);
     if (pair == null) {
       await handleSessionExpired();
       return false;
     }
-    await _secureStorage.writeRefreshToken(pair.refreshToken);
     state = state.copyWith(accessToken: pair.accessToken);
     return true;
   }
