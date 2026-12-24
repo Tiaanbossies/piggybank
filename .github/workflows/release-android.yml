@@ -83,6 +83,14 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "android/app/$STORE_FILE"
           test -s "android/app/$STORE_FILE"
 
+      # Fail closed: a tag release without a DSN would ship with crash reporting off.
+      - name: Require SENTRY_DSN on tag builds
+        if: github.ref_type == 'tag'
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          [ -n "$SENTRY_DSN" ] || { echo "SENTRY_DSN is not set; refusing to build a tag release without crash reporting" >&2; exit 1; }
+
       - name: Build obfuscated release APK
         run: |
           set -euo pipefail
@@ -115,7 +123,28 @@ jobs:
             exit 1
           fi
 
-      # Symbols are not uploaded: the repo is public, and symbol maps should stay private.
+      # Symbols go to Sentry only, never to GitHub artifacts: the repo is public.
+      - name: Upload Dart symbols and R8 mapping to Sentry (private)
+        if: github.ref_type == 'tag'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          BUILD: ${{ steps.ver.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_ORG" ] || [ -z "$SENTRY_PROJECT" ]; then
+            echo "::warning::Sentry symbol upload skipped: SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT is not set"
+            exit 0
+          fi
+          npm install --global @sentry/cli@2
+          # Tagged as <version>+<build>, the same release name the app reports (error_reporting.dart).
+          sentry-cli debug-files upload --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" "build/symbols/${VERSION}"
+          MAPPING="build/app/outputs/mapping/release/mapping.txt"
+          test -s "$MAPPING" || { echo "R8 mapping.txt is missing at $MAPPING" >&2; exit 1; }
+          sentry-cli upload-proguard --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" --version "$VERSION" --version-code "$BUILD" "$MAPPING"
+
       - name: Stage APKs and latest.json
         run: |
           set -euo pipefail
