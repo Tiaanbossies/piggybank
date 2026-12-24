@@ -12,6 +12,11 @@ void main() {
       expect(scrubText('owes R1 000,50 today'), 'owes R[amount] today');
     });
 
+    test('redacts a whole unspaced amount, not just its first digits', () {
+      expect(scrubText('R12345'), 'R[amount]');
+      expect(scrubText('Balance R1234567,89 left'), 'Balance R[amount] left');
+    });
+
     test('replaces email addresses', () {
       expect(scrubText('user a.b@example.co.za failed'), 'user [email] failed');
     });
