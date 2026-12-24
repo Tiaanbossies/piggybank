@@ -143,7 +143,8 @@ jobs:
           sentry-cli debug-files upload --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" "build/symbols/${VERSION}"
           MAPPING="build/app/outputs/mapping/release/mapping.txt"
           test -s "$MAPPING" || { echo "R8 mapping.txt is missing at $MAPPING" >&2; exit 1; }
-          sentry-cli upload-proguard --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" --version "$VERSION" --version-code "$BUILD" "$MAPPING"
+          # --app-id piggybank + --version + --version-code give the release piggybank@<version>+<build>.
+          sentry-cli upload-proguard --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" --app-id piggybank --version "$VERSION" --version-code "$BUILD" "$MAPPING"
 
       - name: Stage APKs and latest.json
         run: |
