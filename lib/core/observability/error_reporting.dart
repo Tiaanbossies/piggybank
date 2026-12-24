@@ -15,7 +15,7 @@ const sentryDsn = String.fromEnvironment('SENTRY_DSN');
 
 final _emailPattern = RegExp(r'[\w.+-]+@[\w-]+(\.[\w-]+)+');
 // Digit groups only, so the space after an amount is not swallowed.
-final _amountPattern = RegExp(r'R\s?\d{1,3}(?:[\s ]\d{3})*(?:[.,]\d{1,2})?');
+final _amountPattern = RegExp(r'R\s?\d+(?:[\s ]\d{3})*(?:[.,]\d{1,2})?');
 
 /// Replaces email addresses and rand amounts in [text] before it can reach
 /// Sentry. Merchant names are not detectable as text, so they are not removed
