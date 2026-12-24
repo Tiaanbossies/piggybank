@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/config/remote_config.dart';
+import '../../../core/config/remote_config_repository.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -84,6 +86,11 @@ class _AskPennyState extends ConsumerState<PolicyAskPenny> {
 
   @override
   Widget build(BuildContext context) {
+    // Pre-auth flag: hides the Ask Penny entry while AI is paused. The tier
+    // check stays with the server and the subscription provider.
+    final aiOn = ref.watch(remoteConfigProvider).valueOrNull?.aiFeaturesEnabled ??
+        RemoteConfig.defaults.aiFeaturesEnabled;
+    if (!aiOn) return const SizedBox.shrink(key: Key('ask-penny-paused'));
     final tokens = context.tokens;
     final muted = captionStyle(context, color: tokens.muted);
     final result = _result;
