@@ -11,6 +11,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'features/detection/services/detection_setup_service.dart';
 import 'features/detection/services/notification_capture_service.dart';
+import 'features/updates/widgets/force_upgrade_gate.dart';
 
 class PiggybankApp extends ConsumerStatefulWidget {
   const PiggybankApp({super.key});
@@ -97,9 +98,11 @@ class _PiggybankAppState extends ConsumerState<PiggybankApp> with WidgetsBinding
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
         final clampedScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2.0);
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: clampedScaler),
-          child: child!,
+        return ForceUpgradeGate(
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: clampedScaler),
+            child: child!,
+          ),
         );
       },
     );
